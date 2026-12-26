@@ -1,0 +1,47 @@
+"""Environment-based configuration for the FastAPI service."""
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+
+def _split_csv(value: str) -> tuple[str, ...]:
+    return tuple(item.strip() for item in value.split(",") if item.strip())
+
+
+def _parse_bool(value: str | None, default: bool) -> bool:
+    if value is None or value == "":
+        return default
+    return value.strip().lower() in ("1", "true", "yes", "on")
+
+
+@dataclass(frozen=True)
+class Settings:
+    data_dir: Path = Path("bug-bounty-api-data")
+    api_key: str = ""
+    admin_username: str = "admin"
+    admin_password: str = ""
+    session_secret: str = ""
+    session_ttl_seconds: int = 86400
+    cookie_name: str = "bb_session"
+    cookie_secure: bool = True
+    cors_origins: tuple[str, ...] = field(default_factory=tuple)
+
+    @property
+    def auth_configured(self) -> bool:
+        return bool(self.api_key or (self.admin_password and self.session_secret))
+
+    @classmethod
+    def from_env(cls) -> "Settings":
+        return cls(
+            data_dir=Path(os.environ.get("BB_DATA_DIR", "bug-bounty-api-data")),
+            api_key=os.environ.get("BB_API_KEY", ""),
+            admin_username=os.environ.get("BB_ADMIN_USERNAME", "admin"),
+            admin_password=os.environ.get("BB_ADMIN_PASSWORD", ""),
+            session_secret=os.environ.get("BB_SESSION_SECRET", ""),
+            session_ttl_seconds=max(60, int(os.environ.get("BB_SESSION_TTL_SECONDS", "86400"))),
+            cookie_name=os.environ.get("BB_COOKIE_NAME", "bb_session"),
+            cookie_secure=_parse_bool(os.environ.get("BB_COOKIE_SECURE"), default=True),
+            cors_origins=_split_csv(os.environ.get("BB_CORS_ORIGINS", "")),
+        )
