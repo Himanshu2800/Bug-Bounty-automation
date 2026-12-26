@@ -48,7 +48,14 @@ jobs:
           docker run --rm \
             -v "${{ github.workspace }}/config/policy.example.yaml:/config/policy.yaml:ro" \
             bug-bounty-platform:ci \
-            bug-bounty scope-check /config/policy.yaml https://example.com admin.example.com
+            bug-bounty scope-check /config/policy.yaml https://example.com
+          if docker run --rm \
+            -v "${{ github.workspace }}/config/policy.example.yaml:/config/policy.yaml:ro" \
+            bug-bounty-platform:ci \
+            bug-bounty scope-check /config/policy.yaml admin.example.com; then
+            echo "expected admin.example.com to be denied"
+            exit 1
+          fi
           docker run -d --name bb-smoke \
             -v "${{ github.workspace }}/config/policy.example.yaml:/config/policy.yaml:ro" \
             bug-bounty-platform:ci
