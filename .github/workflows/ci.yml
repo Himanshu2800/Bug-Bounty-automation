@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, "phase-**"]
   push:
     branches: [main]
 
@@ -77,6 +77,25 @@ jobs:
           docker compose -f docker-compose.saas.yml config --quiet
           docker build -f Dockerfile.worker -t bug-bounty-worker:ci .
           docker run --rm bug-bounty-worker:ci python -c "from services.worker.celery_app import celery_app; assert celery_app.conf.accept_content == ['json']; print('worker ok')"
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install web dependencies
+        working-directory: apps/web
+        run: npm install --no-audit --no-fund
+      - name: Typecheck Next.js app
+        working-directory: apps/web
+        run: npm run typecheck
+      - name: Build Next.js app
+        working-directory: apps/web
+        run: npm run build
+      - name: Build web Docker image
+        run: docker build -f Dockerfile.web -t bug-bounty-web:ci .
 
   docker:
     runs-on: ubuntu-latest
