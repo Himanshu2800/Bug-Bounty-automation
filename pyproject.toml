@@ -10,8 +10,9 @@ requires-python = ">=3.10"
 dependencies = ["PyYAML>=6.0", "dnspython>=2.4"]
 
 [project.optional-dependencies]
-dev = ["pytest>=7"]
+dev = ["pytest>=7", "httpx>=0.27"]
 crawl = ["playwright>=1.48"]
+api = ["fastapi>=0.115", "uvicorn[standard]>=0.30"]
 
 [project.scripts]
 bug-bounty = "bug_bounty.cli:main"
