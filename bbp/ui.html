@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>BBP Platform</title>
+  <style>
+    :root{--bg:#080d18;--panel:#101827;--panel2:#131e30;--line:#243248;--text:#e8edf5;--muted:#96a4b8;--blue:#63a8ff;--teal:#48d6bb;--red:#ff6c78;--amber:#f4bf5f;--green:#65d69a;--shadow:0 18px 45px #0003}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(1100px 500px at 80% -15%,#1a3156 0,transparent 65%),var(--bg);color:var(--text);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+    button,input,select{font:inherit}button{cursor:pointer}a{color:var(--blue)}.shell{max-width:1440px;margin:auto;padding:28px 34px 50px}.topbar{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:38px}.brand{display:flex;gap:12px;align-items:center}.brand-mark{width:40px;height:40px;border-radius:13px;background:linear-gradient(140deg,#5faaff,#43d4bb);display:grid;place-items:center;color:#07121f;font-size:20px;font-weight:900;box-shadow:0 8px 24px #4daaff35}.brand strong{display:block;font-size:15px;letter-spacing:.02em}.brand small{color:var(--muted)}.local-tag,.pill{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:#0e1726;border-radius:99px;padding:7px 11px;color:#c4d1e1;font-size:12px}.dot{height:7px;width:7px;border-radius:50%;background:var(--green);box-shadow:0 0 12px #65d69a88}.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:25px}.eyebrow{color:var(--teal);text-transform:uppercase;letter-spacing:.16em;font-size:11px;font-weight:700}.hero h1{font-size:clamp(28px,4vw,42px);line-height:1.1;letter-spacing:-.04em;margin:8px 0}.hero p{margin:0;color:var(--muted);max-width:680px}.hero-actions{display:flex;gap:10px;align-items:center}.button{border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:#152236;color:var(--text);font-weight:650;transition:.15s ease}.button:hover{border-color:#4f759f;transform:translateY(-1px)}.button.primary{background:linear-gradient(135deg,#65aaff,#4789ed);border:0;color:#07111e;box-shadow:0 8px 20px #428be533}.button.primary:disabled{opacity:.55;cursor:not-allowed;transform:none}.button.ghost{background:transparent}.button.small{padding:7px 10px;font-size:12px}.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-bottom:18px}.stat{background:linear-gradient(145deg,#111c2c,#0e1725);border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow)}.stat-label{color:var(--muted);font-size:12px}.stat-value{font-size:27px;line-height:1.2;font-weight:750;letter-spacing:-.04em;margin-top:7px}.stat-foot{color:#738198;font-size:11px;margin-top:4px}.layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(320px,.9fr);gap:16px;margin-bottom:16px}.panel{background:linear-gradient(145deg,#111b2a,#0e1623);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);overflow:hidden}.panel-head{padding:18px 20px 14px;border-bottom:1px solid #213047;display:flex;align-items:center;justify-content:space-between;gap:15px}.panel-head h2{font-size:15px;margin:0;letter-spacing:-.01em}.panel-head p{font-size:12px;color:var(--muted);margin:4px 0 0}.panel-body{padding:18px 20px}.section-label{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8393aa;font-weight:700;margin:3px 0 9px}.choices{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:17px}.choice{position:relative;display:inline-flex;gap:8px;align-items:center;border:1px solid #293950;background:#111d2e;border-radius:9px;padding:8px 10px;color:#c8d4e3;font-size:12px;cursor:pointer;user-select:none}.choice:has(input:checked){border-color:#4273a5;background:#142941;color:#eaf4ff}.choice input{accent-color:#68aaff;margin:0}.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.checkline{display:flex;align-items:center;gap:9px;color:#bdc8d7;font-size:12px}.checkline input{accent-color:#68aaff}.run-note{color:#8695aa;font-size:11px;margin:13px 0 0}.scope-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.scope-box{border:1px solid #233147;background:#0c1421;border-radius:10px;padding:12px;min-width:0}.scope-box h3{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:#91a0b5;margin:0 0 9px}.scope-list{list-style:none;padding:0;margin:0;max-height:165px;overflow:auto}.scope-list li{font:12px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;padding:3px 0;color:#c7d5e7;overflow-wrap:anywhere}.scope-list li+li{border-top:1px solid #1b2737}.scope-list .empty{color:#6f7e91;font-family:inherit}.activity{min-height:220px}.run-state{display:flex;align-items:center;gap:9px;color:#c8d4e3;font-size:12px}.run-indicator{width:8px;height:8px;border-radius:99px;background:#76859a}.run-indicator.live{background:var(--teal);box-shadow:0 0 12px #48d6bb99;animation:pulse 1.3s infinite}@keyframes pulse{50%{opacity:.35}}.progress{height:3px;background:#1c293b;margin:16px 0 10px;border-radius:9px;overflow:hidden}.progress span{display:block;height:100%;width:0;background:linear-gradient(90deg,#49d4b7,#62aaff);transition:width .3s}.progress.active span{width:72%;animation:load 1.6s ease-in-out infinite}@keyframes load{from{transform:translateX(-110%)}to{transform:translateX(190%)}}.log{font:11px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;color:#aab8cb;max-height:135px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}.log div{padding:2px 0}.activity-empty{color:#75839a;font-size:12px}.lower{margin-top:16px}.toolbar{display:flex;align-items:center;gap:9px}.search{background:#0a1320;color:var(--text);border:1px solid #293950;border-radius:9px;padding:9px 11px;min-width:210px;outline:none}.search:focus,select:focus,input:focus{border-color:#5d9ee5;outline:none}.table-wrap{overflow:auto}.findings{width:100%;border-collapse:collapse;min-width:760px}.findings th{text-align:left;font-size:10px;color:#8393aa;text-transform:uppercase;letter-spacing:.11em;padding:11px 16px;border-bottom:1px solid #243248;font-weight:700}.findings td{padding:13px 16px;border-bottom:1px solid #1c293a;vertical-align:top}.findings tr:last-child td{border:0}.finding-title{font-weight:650;color:#e9eff8}.finding-meta{font:11px ui-monospace,SFMono-Regular,Consolas,monospace;color:#71829a;margin-top:4px}.severity{display:inline-flex;border-radius:99px;padding:3px 8px;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.04em}.severity.critical{background:#56222b;color:#ff9da5}.severity.high{background:#49232b;color:#ff9a9f}.severity.medium{background:#4a3820;color:#ffd27d}.severity.low{background:#193852;color:#83c8ff}.severity.info{background:#222d3f;color:#b8c4d5}.score{font-weight:700}.affected{color:#aab8ca;font-size:12px}.detail-cell{padding-top:0!important;background:#0e1724}.detail{color:#b9c6d7;font-size:12px;max-width:1000px;overflow-wrap:anywhere}.detail h4{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:#7f91a8;margin:12px 0 4px}.detail pre{font:11px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;color:#d1dceb;white-space:pre-wrap;overflow-wrap:anywhere;margin:4px 0}.triage{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}.select,.note{background:#0a1320;color:var(--text);border:1px solid #293950;border-radius:8px;padding:7px 9px;font-size:11px}.note{min-width:200px}.table-empty{padding:34px!important;text-align:center;color:#7e8da2}.reports{display:flex;align-items:center;gap:10px}.select{font-size:12px}.footer{display:flex;justify-content:space-between;color:#68788e;font-size:11px;margin-top:18px;gap:15px}.toast{position:fixed;right:24px;bottom:22px;max-width:min(420px,calc(100vw - 48px));padding:12px 15px;border-radius:11px;background:#16253a;border:1px solid #34506e;color:#e8f3ff;box-shadow:var(--shadow);opacity:0;transform:translateY(12px);pointer-events:none;transition:.2s;z-index:5}.toast.show{opacity:1;transform:translateY(0)}.toast.error{background:#391e27;border-color:#783b46}.muted{color:var(--muted)}
+    @media(max-width:960px){.layout{grid-template-columns:1fr}.cards{grid-template-columns:repeat(2,1fr)}}@media(max-width:600px){.shell{padding:20px 14px 36px}.topbar{margin-bottom:28px}.hero{align-items:flex-start;flex-direction:column}.hero-actions{width:100%}.hero-actions .button{flex:1}.cards{gap:8px}.stat{padding:13px}.stat-value{font-size:23px}.panel-head,.panel-body{padding-left:14px;padding-right:14px}.scope-grid{grid-template-columns:1fr}.toolbar{flex-wrap:wrap}.search{width:100%}.footer{flex-direction:column}.local-tag{font-size:10px}}
+  </style>
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <div class="brand"><div class="brand-mark">B</div><div><strong>BBP Platform</strong><small>Recon &amp; triage workspace</small></div></div>
+    <div class="local-tag"><span class="dot"></span> Local session · scoped by policy</div>
+  </header>
+  <section class="hero">
+    <div><div class="eyebrow">Bug bounty operations</div><h1 id="program-title">Loading workspace…</h1><p>Run low-impact checks against the assets in your reviewed policy, then triage the leads in one place.</p></div>
+    <div class="hero-actions"><button id="refresh" class="button ghost">↻ &nbsp;Refresh</button><select id="report-format" class="select" aria-label="Report format"><option value="md">Markdown</option><option value="json">JSON</option></select><button id="report" class="button">↓ &nbsp;Export report</button></div>
+  </section>
+  <section class="cards" aria-label="Workspace summary">
+    <article class="stat"><div class="stat-label">Hosts discovered</div><div id="hosts-count" class="stat-value">—</div><div class="stat-foot">Across all discovery sources</div></article>
+    <article class="stat"><div class="stat-label">Live services</div><div id="services-count" class="stat-value">—</div><div class="stat-foot">In-scope HTTP services</div></article>
+    <article class="stat"><div class="stat-label">Open leads</div><div id="findings-count" class="stat-value">—</div><div class="stat-foot">Grouped for manual review</div></article>
+    <article class="stat"><div class="stat-label">Requests logged</div><div id="requests-count" class="stat-value">—</div><div class="stat-foot">Audit trail in local state</div></article>
+  </section>
+
+  <section class="layout">
+    <article class="panel">
+      <div class="panel-head"><div><h2>Run a scoped assessment</h2><p>Scope rules stay in the policy file and are enforced by the client.</p></div><span id="last-run" class="pill">No runs yet</span></div>
+      <div class="panel-body">
+        <div class="section-label">Pipeline stages</div><div id="stages" class="choices"></div>
+        <div class="section-label">Passive discovery sources</div><div id="sources" class="choices"></div>
+        <div class="row"><label class="checkline"><input id="force" type="checkbox"> Reprocess unchanged services</label><button id="start-run" class="button primary">Start run&nbsp; →</button></div>
+        <p class="run-note">Runs use the policy’s rate limits and scope. GET, HEAD and OPTIONS only; verify all leads manually.</p>
+      </div>
+    </article>
+    <article class="panel">
+      <div class="panel-head"><div><h2>Policy scope</h2><p>Loaded from your policy file</p></div><span id="scope-count" class="pill">— rules</span></div>
+      <div class="panel-body"><div class="scope-grid"><div class="scope-box"><h3>In scope</h3><ul id="in-scope" class="scope-list"></ul></div><div class="scope-box"><h3>Excluded</h3><ul id="out-scope" class="scope-list"></ul></div></div></div>
+    </article>
+  </section>
+
+  <section class="panel activity">
+    <div class="panel-head"><div><h2>Run activity</h2><p id="activity-subtitle">Pipeline status and recent messages</p></div><div class="run-state"><span id="run-indicator" class="run-indicator"></span><span id="run-label">Idle</span></div></div>
+    <div class="panel-body"><div id="progress" class="progress"><span></span></div><div id="activity-log" class="log"><div class="activity-empty">Start a run to see its progress here.</div></div></div>
+  </section>
+
+  <section class="panel lower">
+    <div class="panel-head"><div><h2>Findings &amp; triage</h2><p>Automated leads are not confirmed vulnerabilities.</p></div><div class="toolbar"><input id="finding-search" class="search" type="search" placeholder="Filter findings…"><span id="finding-total" class="pill">0 leads</span></div></div>
+    <div class="table-wrap"><table class="findings"><thead><tr><th>Severity</th><th>Score</th><th>Lead</th><th>Category</th><th>Status</th><th>Affected</th></tr></thead><tbody id="finding-rows"><tr><td colspan="6" class="table-empty">Loading findings…</td></tr></tbody></table></div>
+  </section>
+  <footer class="footer"><span>BBP Platform · local-only interface</span><span>Stay within the program’s written rules and authorized scope.</span></footer>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script>
+const TOKEN = __BBP_UI_TOKEN__;
+const $ = (id) => document.getElementById(id);
+let config = null;
+let currentFindings = [];
+let searchTerm = '';
+
+function node(tag, className, text) {
+  const n = document.createElement(tag);
+  if (className) n.className = className;
+  if (text !== undefined && text !== null) n.textContent = String(text);
+  return n;
+}
+function toast(message, error=false) {
+  const t = $('toast'); t.textContent = message; t.className = 'toast show' + (error ? ' error' : '');
+  clearTimeout(toast.timer); toast.timer = setTimeout(() => { t.className = 'toast'; }, 3600);
+}
+async function api(path, method='GET', body=null) {
+  const headers = {};
+  if (method !== 'GET') { headers['Content-Type'] = 'application/json'; headers['X-BBP-Token'] = TOKEN; }
+  const response = await fetch(path, {method, headers, body: body === null ? undefined : JSON.stringify(body)});
+  let data;
+  try { data = await response.json(); } catch (_) { data = {}; }
+  if (!response.ok) throw new Error(data.error || `Request failed (${response.status})`);
+  return data;
+}
+function checkChoice(container, value, checked, label=value) {
+  const labelNode = node('label','choice');
+  const input = document.createElement('input'); input.type='checkbox'; input.value=value; input.checked=checked;
+  labelNode.append(input, document.createTextNode(label)); container.append(labelNode);
+  return input;
+}
+function renderChoices() {
+  const stages = $('stages'); stages.replaceChildren();
+  for (const s of config.stages) checkChoice(stages,s,true,s[0].toUpperCase()+s.slice(1));
+  const sources = $('sources'); sources.replaceChildren();
+  checkChoice(sources,'none',false,'None');
+  for (const s of config.passive_sources) checkChoice(sources,s,['crtsh','wayback'].includes(s),s === 'crtsh' ? 'Certificate transparency' : s === 'wayback' ? 'Web archive' : s);
+  sources.addEventListener('change', (event) => {
+    const inputs = [...sources.querySelectorAll('input')];
+    const none = inputs.find(i => i.value === 'none');
+    if (event.target.value === 'none' && event.target.checked) inputs.filter(i=>i!==none).forEach(i=>i.checked=false);
+    else if (event.target.value !== 'none' && event.target.checked) none.checked=false;
+  });
+}
+function renderScope(listId, rules, emptyText) {
+  const list = $(listId); list.replaceChildren();
+  if (!rules.length) { list.append(node('li','empty',emptyText)); return; }
+  for (const rule of rules) list.append(node('li','',rule));
+}
+function setCount(id, value) { $(id).textContent = Number(value || 0).toLocaleString(); }
+function renderStatus(data) {
+  $('program-title').textContent = data.program;
+  renderScope('in-scope',data.in_scope,'No allow rules'); renderScope('out-scope',data.out_of_scope,'No exclusions');
+  $('scope-count').textContent = `${data.in_scope.length} allowed · ${data.out_of_scope.length} excluded`;
+  setCount('hosts-count',data.counts.host); setCount('services-count',data.counts.live_services);
+  const traffic = data.traffic || {}; setCount('requests-count',traffic.request);
+  const job = data.job || {}; const running = !!job.running;
+  $('run-label').textContent = running ? 'Running' : job.error ? 'Run failed' : job.finished ? 'Finished' : 'Idle';
+  $('run-indicator').className = 'run-indicator' + (running ? ' live' : '');
+  $('progress').className = 'progress' + (running ? ' active' : '');
+  $('start-run').disabled = running;
+  $('activity-subtitle').textContent = running ? 'Work is in progress; this page updates automatically.' : job.finished ? `Last activity ${job.finished}` : 'Pipeline status and recent messages';
+  $('last-run').textContent = data.last_run ? `Last run #${data.last_run}` : 'No runs yet';
+  const log = $('activity-log'); log.replaceChildren();
+  const lines = job.logs || [];
+  if (!lines.length) log.append(node('div','activity-empty','Start a run to see its progress here.'));
+  else for (const line of lines.slice(-80)) log.append(node('div','',line));
+  log.scrollTop = log.scrollHeight;
+}
+function renderFindings(items) {
+  currentFindings = items || [];
+  const rows = $('finding-rows'); rows.replaceChildren();
+  const filtered = currentFindings.filter(f => `${f.title} ${f.category} ${f.status} ${f.affected.join(' ')} ${f.detail}`.toLowerCase().includes(searchTerm));
+  $('finding-total').textContent = `${filtered.length} ${filtered.length === 1 ? 'lead' : 'leads'}`;
+  setCount('findings-count',currentFindings.filter(f => !['false_positive','duplicate','accepted_risk','submitted','resolved'].includes(f.status)).length);
+  if (!filtered.length) { const tr=node('tr'); const td=node('td','table-empty',searchTerm?'No matching leads.':'No findings yet.'); td.colSpan=6; tr.append(td); rows.append(tr); return; }
+  for (const finding of filtered) {
+    const tr=node('tr');
+    const sev=node('td'); sev.append(node('span',`severity ${finding.severity}`,finding.severity)); tr.append(sev);
+    tr.append(node('td','score',Number(finding.score).toFixed(1)));
+    const title=node('td'); title.append(node('div','finding-title',finding.title),node('div','finding-meta',finding.group_id)); tr.append(title);
+    tr.append(node('td','muted',finding.category)); tr.append(node('td','muted',finding.status));
+    tr.append(node('td','affected',`${finding.affected.length} asset${finding.affected.length===1?'':'s'}`)); rows.append(tr);
+    const detailTr=node('tr'); const detailTd=node('td','detail-cell'); detailTd.colSpan=6;
+    const details=document.createElement('details'); const summary=node('summary','muted','Review lead'); details.append(summary);
+    const content=node('div','detail',finding.detail); details.append(content);
+    const assets=node('div','detail'); assets.append(node('h4','','Affected assets')); for(const asset of finding.affected) assets.append(node('div','',asset)); details.append(assets);
+    const verify=node('div','detail'); verify.append(node('h4','','Manual verification'),node('div','',finding.verify)); details.append(verify);
+    if (finding.reproduction && finding.reproduction.length) { const repro=node('div','detail'); repro.append(node('h4','','Reproduction notes')); const pre=node('pre'); pre.textContent=finding.reproduction.join('\n'); repro.append(pre); details.append(repro); }
+    const triage=node('div','triage'); const status=document.createElement('select'); status.className='select';
+    for(const value of config.statuses){const opt=document.createElement('option');opt.value=value;opt.textContent=value.replaceAll('_',' ');opt.selected=value===finding.status;status.append(opt);}
+    const note=document.createElement('input');note.className='note';note.placeholder='Triage note (optional)';
+    const save=node('button','button small','Save status');save.addEventListener('click',async()=>{try{const result=await api('/api/mark','POST',{id:finding.group_id,status:status.value,note:note.value});if(result.updated){toast(`Updated ${result.updated} finding(s)`);await refresh();}else toast('No findings matched that id',true);}catch(e){toast(e.message,true);}});
+    triage.append(status,note,save); details.append(triage); detailTd.append(details); detailTr.append(detailTd); rows.append(detailTr);
+  }
+}
+async function refresh() {
+  try { const [status, findings] = await Promise.all([api('/api/status'),api('/api/findings')]); renderStatus(status); renderFindings(findings.findings); }
+  catch (e) { toast(e.message,true); }
+}
+async function startRun() {
+  const stages=[...$('stages').querySelectorAll('input:checked')].map(i=>i.value);
+  const selected=[...$('sources').querySelectorAll('input:checked')].map(i=>i.value);
+  if (!stages.length) { toast('Select at least one pipeline stage',true); return; }
+  try { await api('/api/run','POST',{stages,passive:selected.includes('none')?['none']:selected,force:$('force').checked}); toast('Run started'); await refresh(); }
+  catch(e){toast(e.message,true);}
+}
+async function exportReport() {
+  try {
+    const format=$('report-format').value;
+    const result=await api('/api/report','POST',{format});
+    const blob=new Blob([result.content],{type:format==='json'?'application/json':'text/markdown'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=result.filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+    toast(`Downloaded ${result.filename}`);
+  } catch(e) { toast(e.message,true); }
+}
+async function boot() {
+  try { config=await api('/api/config'); renderChoices(); $('start-run').addEventListener('click',startRun); $('refresh').addEventListener('click',refresh); $('report').addEventListener('click',exportReport); $('finding-search').addEventListener('input',e=>{searchTerm=e.target.value.trim().toLowerCase();renderFindings(currentFindings);}); await refresh(); setInterval(refresh,7000); }
+  catch(e) { $('program-title').textContent='Could not load workspace'; toast(e.message,true); }
+}
+boot();
+</script>
+</body>
+</html>

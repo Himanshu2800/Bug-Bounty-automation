@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bbp-platform"
+version = "1.0.0"
+description = "Scope-enforcing, read-only bug bounty recon and triage platform"
+requires-python = ">=3.10"
+dependencies = ["PyYAML>=6.0", "dnspython>=2.4"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7"]
+crawl = ["playwright>=1.48"]
+
+[project.scripts]
+bbp = "bbp.cli:main"
+
+[tool.setuptools]
+packages = ["bbp"]
+
+[tool.setuptools.package-data]
+bbp = ["ui.html"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
