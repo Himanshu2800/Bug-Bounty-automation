@@ -13,9 +13,11 @@ class ArtifactStorage(Protocol):
 
 
 def _sanitize_key(key: str) -> str:
-    clean = key.replace("\\", "/").lstrip("/")
-    parsed = PurePosixPath(clean)
-    if not clean or ".." in parsed.parts or clean.startswith("/"):
+    raw = key.replace("\\", "/")
+    if not raw or raw.startswith("/"):
+        raise ValueError(f"invalid storage key: {key!r}")
+    parsed = PurePosixPath(raw)
+    if ".." in parsed.parts or str(parsed) in ("", "."):
         raise ValueError(f"invalid storage key: {key!r}")
     return str(parsed)
 
