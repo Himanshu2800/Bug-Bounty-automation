@@ -78,6 +78,41 @@ jobs:
           docker build -f Dockerfile.worker -t bug-bounty-worker:ci .
           docker run --rm bug-bounty-worker:ci python -c "from services.worker.celery_app import celery_app; assert celery_app.conf.accept_content == ['json']; print('worker ok')"
 
+  database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: bug_bounty_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install package, db, and dev dependencies
+        run: python -m pip install --upgrade pip && pip install -e ".[dev,db]"
+      - name: Run Alembic upgrade/downgrade/upgrade round-trip on PostgreSQL
+        env:
+          BB_DATABASE_URL: postgresql+psycopg://postgres:ci_password@127.0.0.1:5432/bug_bounty_test
+        run: |
+          alembic upgrade head
+          alembic downgrade base
+          alembic upgrade head
+      - name: Run Phase 5 PostgreSQL and migration tests
+        env:
+          BB_TEST_DATABASE_URL: postgresql+psycopg://postgres:ci_password@127.0.0.1:5432/bug_bounty_test
+        run: python -m pytest tests/test_database_phase5.py -q
+
   web:
     runs-on: ubuntu-latest
     steps:
