@@ -43,7 +43,7 @@ def test_health_public_and_unconfigured_auth_fails_closed(tmp_path):
     with _make_client(tmp_path, api_key="", admin_password="", session_secret="") as client:
         r = client.get("/api/v1/health")
         assert r.status_code == 200
-        assert r.json() == {"status": "ok", "auth_configured": False}
+        assert r.json() == {"status": "ok", "auth_configured": False, "queue_backend": "thread"}
         assert client.get("/api/v1/dashboard").status_code == 503
         assert client.post("/api/v1/auth/login", json={"username": "a", "password": "b"}).status_code == 503
 

@@ -1,0 +1,39 @@
+# syntax=docker/dockerfile:1
+FROM python:3.13-slim
+
+ARG INSTALL_CRAWL=false
+ARG INSTALL_PDF=false
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    BB_DATA_DIR=/data/api \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+
+WORKDIR /app
+
+RUN if [ "$INSTALL_PDF" = "true" ]; then \
+      apt-get update && apt-get install -y --no-install-recommends pandoc wkhtmltopdf && \
+      rm -rf /var/lib/apt/lists/*; \
+    fi
+
+COPY pyproject.toml README.md ./
+COPY bug_bounty/ ./bug_bounty/
+COPY services/ ./services/
+
+RUN if [ "$INSTALL_CRAWL" = "true" ]; then \
+      pip install --no-cache-dir ".[api,worker,crawl]" && \
+      mkdir -p "$PLAYWRIGHT_BROWSERS_PATH" && \
+      playwright install --with-deps chromium && \
+      chmod -R a+rX "$PLAYWRIGHT_BROWSERS_PATH"; \
+    else \
+      pip install --no-cache-dir ".[api,worker]"; \
+    fi
+
+RUN useradd --create-home --uid 10001 bb && \
+    mkdir -p /data/api && \
+    chown -R bb:bb /data /app
+
+USER bb
+
+CMD ["celery", "-A", "services.worker.celery_app:celery_app", "worker", "--loglevel=info", "--concurrency=2"]

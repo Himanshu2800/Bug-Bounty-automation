@@ -1,0 +1,74 @@
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    security_opt:
+      - no-new-privileges:true
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      BB_DATA_DIR: /data/api
+      BB_QUEUE_BACKEND: celery
+      BB_REDIS_URL: redis://redis:6379/0
+      BB_API_KEY: "${BB_API_KEY:-}"
+      BB_ADMIN_USERNAME: "${BB_ADMIN_USERNAME:-admin}"
+      BB_ADMIN_PASSWORD: "${BB_ADMIN_PASSWORD:-}"
+      BB_SESSION_SECRET: "${BB_SESSION_SECRET:-}"
+      BB_COOKIE_SECURE: "${BB_COOKIE_SECURE:-true}"
+      BB_CORS_ORIGINS: "${BB_CORS_ORIGINS:-}"
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - bb_api_data:/data/api
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+      args:
+        INSTALL_CRAWL: "${INSTALL_CRAWL:-false}"
+        INSTALL_PDF: "${INSTALL_PDF:-false}"
+    restart: unless-stopped
+    init: true
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      BB_DATA_DIR: /data/api
+      BB_REDIS_URL: redis://redis:6379/0
+      BUG_BOUNTY_VT_API_KEY: "${BUG_BOUNTY_VT_API_KEY:-}"
+      BUG_BOUNTY_SECURITYTRAILS_API_KEY: "${BUG_BOUNTY_SECURITYTRAILS_API_KEY:-}"
+      BUG_BOUNTY_SHODAN_API_KEY: "${BUG_BOUNTY_SHODAN_API_KEY:-}"
+      BUG_BOUNTY_CENSYS_API_KEY: "${BUG_BOUNTY_CENSYS_API_KEY:-}"
+    volumes:
+      - bb_api_data:/data/api
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cpus: 2.0
+    mem_limit: 2g
+    shm_size: 256m
+
+volumes:
+  redis_data:
+  bb_api_data:

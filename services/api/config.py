@@ -27,13 +27,28 @@ class Settings:
     cookie_name: str = "bb_session"
     cookie_secure: bool = True
     cors_origins: tuple[str, ...] = field(default_factory=tuple)
+    queue_backend: str = "thread"  # "thread" | "celery"
+    redis_url: str = "redis://127.0.0.1:6379/0"
+    celery_broker_url: str = ""
+    celery_result_backend: str = ""
 
     @property
     def auth_configured(self) -> bool:
         return bool(self.api_key or (self.admin_password and self.session_secret))
 
+    @property
+    def resolved_broker_url(self) -> str:
+        return self.celery_broker_url or self.redis_url
+
+    @property
+    def resolved_result_backend(self) -> str:
+        return self.celery_result_backend or self.redis_url
+
     @classmethod
     def from_env(cls) -> "Settings":
+        backend = os.environ.get("BB_QUEUE_BACKEND", "thread").strip().lower()
+        if backend not in ("thread", "celery"):
+            backend = "thread"
         return cls(
             data_dir=Path(os.environ.get("BB_DATA_DIR", "bug-bounty-api-data")),
             api_key=os.environ.get("BB_API_KEY", ""),
@@ -44,4 +59,8 @@ class Settings:
             cookie_name=os.environ.get("BB_COOKIE_NAME", "bb_session"),
             cookie_secure=_parse_bool(os.environ.get("BB_COOKIE_SECURE"), default=True),
             cors_origins=_split_csv(os.environ.get("BB_CORS_ORIGINS", "")),
+            queue_backend=backend,
+            redis_url=os.environ.get("BB_REDIS_URL", "redis://127.0.0.1:6379/0"),
+            celery_broker_url=os.environ.get("BB_CELERY_BROKER_URL", ""),
+            celery_result_backend=os.environ.get("BB_CELERY_RESULT_BACKEND", ""),
         )

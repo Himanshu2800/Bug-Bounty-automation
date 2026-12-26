@@ -21,14 +21,27 @@ from .schemas import (
     ScanCreateRequest,
     ScopeCheckRequest,
 )
-from .service import ApiError, PlatformService
+from .service import ApiError, PlatformService, ScanDispatcher
 
 _TERMINAL_EVENTS = {"finished"}
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def _build_dispatcher(cfg: Settings) -> ScanDispatcher | None:
+    if cfg.queue_backend != "celery":
+        return None
+
+    def _enqueue(scan_id: str) -> str:
+        from services.worker.tasks import enqueue_scan
+
+        return enqueue_scan(scan_id)
+
+    return _enqueue
+
+
+def create_app(settings: Settings | None = None, *, dispatcher: ScanDispatcher | None = None) -> FastAPI:
     cfg = settings or Settings.from_env()
-    service = PlatformService(cfg.data_dir)
+    resolved_dispatcher = dispatcher if dispatcher is not None else _build_dispatcher(cfg)
+    service = PlatformService(cfg.data_dir, queue_backend=cfg.queue_backend, dispatcher=resolved_dispatcher)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -39,7 +52,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app = FastAPI(
         title="Bug Bounty Platform API",
-        version="0.2.0",
+        version="0.3.0",
         description="Read-only, scope-enforcing reconnaissance and triage API.",
         lifespan=lifespan,
     )
@@ -73,7 +86,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/v1/health")
     def health() -> dict:
-        return {"status": "ok", "auth_configured": cfg.auth_configured}
+        return {"status": "ok", "auth_configured": cfg.auth_configured, "queue_backend": cfg.queue_backend}
 
     # -- auth ------------------------------------------------------------------------------
 
