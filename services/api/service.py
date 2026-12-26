@@ -554,54 +554,53 @@ class PlatformService:
             if self._is_cancel_requested(scan_id, cancel_event):
                 final_status = "cancelled"
                 self._emit_event(scan_id, slug, "cancelled", "Scan cancelled before starting")
-                return self.get_scan(scan_id)
+            else:
+                self._x("UPDATE scans SET status='running', started_at=? WHERE scan_id=?", (utcnow(), scan_id))
+                self._emit_event(scan_id, slug, "started", "Scan worker started")
 
-            self._x("UPDATE scans SET status='running', started_at=? WHERE scan_id=?", (utcnow(), scan_id))
-            self._emit_event(scan_id, slug, "started", "Scan worker started")
+                def log_fn(msg: str) -> None:
+                    self._emit_event(scan_id, slug, "log", msg)
 
-            def log_fn(msg: str) -> None:
-                self._emit_event(scan_id, slug, "log", msg)
+                pipe = Pipeline(policy, workdir, log=log_fn)
+                pipe.run_id = pipe.store.start_run(policy.program, policy.digest)
+                pipe.run_dir = workdir / "runs" / f"{pipe.run_id:04d}"
+                pipe.run_dir.mkdir(parents=True, exist_ok=True)
+                pipe.stats = {"run_id": pipe.run_id, "stages": stages, "started": utcnow()}
+                self._x("UPDATE scans SET engine_run_id=? WHERE scan_id=?", (pipe.run_id, scan_id))
 
-            pipe = Pipeline(policy, workdir, log=log_fn)
-            pipe.run_id = pipe.store.start_run(policy.program, policy.digest)
-            pipe.run_dir = workdir / "runs" / f"{pipe.run_id:04d}"
-            pipe.run_dir.mkdir(parents=True, exist_ok=True)
-            pipe.stats = {"run_id": pipe.run_id, "stages": stages, "started": utcnow()}
-            self._x("UPDATE scans SET engine_run_id=? WHERE scan_id=?", (pipe.run_id, scan_id))
+                upstream: list[dict[str, Any]] = []
+                for stage in stages:
+                    if self._is_cancel_requested(scan_id, cancel_event):
+                        final_status = "cancelled"
+                        self._emit_event(scan_id, slug, "cancelled", f"Scan cancelled before stage '{stage}'", stage=stage)
+                        break
+                    self._x("UPDATE scans SET current_stage=? WHERE scan_id=?", (stage, scan_id))
+                    self._emit_event(scan_id, slug, "stage_started", f"Starting stage '{stage}'", stage=stage)
+                    if stage == "discover":
+                        upstream = pipe.stage_discover(passive=passive, seeds=None)
+                    elif stage == "takeover":
+                        pipe.stage_takeover()
+                    elif stage == "fingerprint":
+                        upstream = pipe.stage_fingerprint(upstream, force)
+                    elif stage == "checks":
+                        pipe.stage_checks(upstream, force, tuple(checks) if checks is not None else None)
+                    elif stage == "crawl":
+                        pipe.stage_crawl()
+                    elif stage == "report":
+                        try:
+                            report_path, _ = pipe.make_report(fmt)
+                            pipe.stats["report"] = str(report_path)
+                        except PdfExportError as exc:
+                            pipe.log(f"report: {exc}; falling back to markdown")
+                            report_path, _ = pipe.make_report("md")
+                            pipe.stats["report"] = str(report_path)
+                            pipe.stats["report_error"] = str(exc)
+                    self._emit_event(scan_id, slug, "stage_finished", f"Finished stage '{stage}'", stage=stage)
 
-            upstream: list[dict[str, Any]] = []
-            for stage in stages:
-                if self._is_cancel_requested(scan_id, cancel_event):
-                    final_status = "cancelled"
-                    self._emit_event(scan_id, slug, "cancelled", f"Scan cancelled before stage '{stage}'", stage=stage)
-                    break
-                self._x("UPDATE scans SET current_stage=? WHERE scan_id=?", (stage, scan_id))
-                self._emit_event(scan_id, slug, "stage_started", f"Starting stage '{stage}'", stage=stage)
-                if stage == "discover":
-                    upstream = pipe.stage_discover(passive=passive, seeds=None)
-                elif stage == "takeover":
-                    pipe.stage_takeover()
-                elif stage == "fingerprint":
-                    upstream = pipe.stage_fingerprint(upstream, force)
-                elif stage == "checks":
-                    pipe.stage_checks(upstream, force, tuple(checks) if checks is not None else None)
-                elif stage == "crawl":
-                    pipe.stage_crawl()
-                elif stage == "report":
-                    try:
-                        report_path, _ = pipe.make_report(fmt)
-                        pipe.stats["report"] = str(report_path)
-                    except PdfExportError as exc:
-                        pipe.log(f"report: {exc}; falling back to markdown")
-                        report_path, _ = pipe.make_report("md")
-                        pipe.stats["report"] = str(report_path)
-                        pipe.stats["report_error"] = str(exc)
-                self._emit_event(scan_id, slug, "stage_finished", f"Finished stage '{stage}'", stage=stage)
-
-            pipe.stats["client"] = dict(pipe.client.stats)
-            pipe.stats["counts"] = pipe.store.counts()
-            pipe.store.finish_run(pipe.run_id, pipe.stats)
-            stats = pipe.stats
+                pipe.stats["client"] = dict(pipe.client.stats)
+                pipe.stats["counts"] = pipe.store.counts()
+                pipe.store.finish_run(pipe.run_id, pipe.stats)
+                stats = pipe.stats
         except Exception as exc:
             final_status = "failed"
             error_text = str(exc)
