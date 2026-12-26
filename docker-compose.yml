@@ -1,0 +1,52 @@
+services:
+  app:
+    build:
+      context: .
+      args:
+        INSTALL_CRAWL: "${INSTALL_CRAWL:-false}"
+        INSTALL_PDF: "${INSTALL_PDF:-false}"
+    restart: unless-stopped
+    init: true
+    env_file:
+      - .env
+    volumes:
+      - ./config/policy.yaml:/config/policy.yaml:ro
+      - bb_work:/data/work
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /home/bb
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cpus: 1.5
+    mem_limit: 1536m
+    shm_size: 256m
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    network_mode: "service:app"
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      DASHBOARD_DOMAIN: "${DASHBOARD_DOMAIN}"
+      DASHBOARD_USER: "${DASHBOARD_USER}"
+      DASHBOARD_PASSWORD_HASH: "${DASHBOARD_PASSWORD_HASH}"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  bb_work:
+  caddy_data:
+  caddy_config:

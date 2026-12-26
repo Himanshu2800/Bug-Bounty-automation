@@ -1,0 +1,20 @@
+# Copy to config/policy.yaml and replace with your authorized program scope.
+# config/policy.yaml is gitignored and must never be committed.
+program: Example Program
+
+in_scope:
+  - example.com
+  - "*.example.com"
+
+out_of_scope:
+  - admin.example.com
+  - "*.internal.example.com"
+
+rate_limit:
+  requests_per_second: 2
+  per_host_requests_per_second: 1
+  max_concurrency: 4
+
+headers:
+  X-Bug-Bounty: your-handle
+user_agent: "bug-bounty-platform/1.0 (authorized security research; contact: you@example.com)"
