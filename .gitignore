@@ -1,0 +1,40 @@
+# Python bytecode & packaging
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.eggs/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Local secrets & live policies (commit *.example.* only)
+.env
+.env.*
+!.env.example
+policy.yaml
+config/policy.yaml
+*.local.yaml
+*.local.yml
+
+# Runtime state & SQLite databases
+bug-bounty-work/
+data/
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.db
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

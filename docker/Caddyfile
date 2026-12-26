@@ -1,0 +1,31 @@
+{$DASHBOARD_DOMAIN} {
+  header {
+    Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    X-Frame-Options "DENY"
+    -Server
+  }
+
+  # Public uptime probe (does not hit the unauthenticated legacy UI)
+  handle /healthz {
+    respond "ok" 200
+  }
+
+  # Require auth on every legacy UI route (GET endpoints have no built-in auth)
+  handle {
+    basic_auth {
+      {$DASHBOARD_USER} {$DASHBOARD_PASSWORD_HASH}
+    }
+
+    # Verify the external Origin before rewriting it to loopback for ui.py
+    @bad_origin {
+      method POST PUT PATCH DELETE
+      not header Origin https://{$DASHBOARD_DOMAIN}
+    }
+    respond @bad_origin "forbidden origin" 403
+
+    reverse_proxy 127.0.0.1:8765 {
+      header_up Host 127.0.0.1:8765
+      header_up Origin http://127.0.0.1:8765
+    }
+  }
+}
