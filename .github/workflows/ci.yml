@@ -49,6 +49,35 @@ jobs:
           done
           exit 1
 
+  worker:
+    runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install package, API, worker, and dev dependencies
+        run: python -m pip install --upgrade pip && pip install -e ".[dev,api,worker]"
+      - name: Run worker and API regression tests
+        env:
+          BB_REDIS_URL: redis://127.0.0.1:6379/0
+        run: python -m pytest tests/test_worker.py tests/test_api.py -q
+      - name: Validate docker-compose.saas.yml and build worker image
+        run: |
+          docker compose -f docker-compose.saas.yml config --quiet
+          docker build -f Dockerfile.worker -t bug-bounty-worker:ci .
+          docker run --rm bug-bounty-worker:ci python -c "from services.worker.celery_app import celery_app; assert celery_app.conf.accept_content == ['json']; print('worker ok')"
+
   docker:
     runs-on: ubuntu-latest
     steps:

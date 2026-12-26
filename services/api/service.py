@@ -13,7 +13,7 @@ import sqlite3
 import threading
 import uuid
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from bug_bounty.checks import CHECKS
 from bug_bounty.discovery import PASSIVE_SOURCES
@@ -30,6 +30,8 @@ _ID_PREFIX_RE = re.compile(r"^[a-f0-9]{4,64}$")
 _FORBIDDEN_API_POLICY_KEYS = frozenset({"content_wordlist", "brute_wordlist", "proxy"})
 _TERMINAL_SCAN_STATUSES = frozenset({"completed", "failed", "cancelled"})
 
+ScanDispatcher = Callable[[str], str | None]
+
 _PLATFORM_SCHEMA = """
 CREATE TABLE IF NOT EXISTS programs (
   slug TEXT PRIMARY KEY,
@@ -43,6 +45,7 @@ CREATE TABLE IF NOT EXISTS scans (
   scan_id TEXT PRIMARY KEY,
   program_slug TEXT NOT NULL,
   engine_run_id INTEGER,
+  worker_task_id TEXT,
   status TEXT NOT NULL,
   stages_json TEXT NOT NULL,
   passive_json TEXT NOT NULL,
@@ -110,7 +113,6 @@ def _validate_policy_dict(raw: dict[str, Any]) -> Policy:
         raise PolicyError(
             f"policy key(s) not allowed via API (local file paths / arbitrary proxy): {', '.join(blocked)}"
         )
-    # base_dir=None guarantees relative wordlist references are not resolved against server paths
     return Policy.from_dict(raw, base_dir=None)
 
 
@@ -131,12 +133,24 @@ def _loads(raw: str | None, default: Any) -> Any:
 
 
 class PlatformService:
-    """Thread-safe SaaS application service backed by platform.sqlite + per-program Store."""
+    """Thread-safe SaaS application service backed by platform.sqlite + per-program Store.
 
-    def __init__(self, data_dir: str | Path):
+    Scans can run via an in-process thread (default, Phase 2) or be dispatched to a persistent
+    Celery + Redis worker (Phase 3) using the exact same `run_scan_job(scan_id)` execution path.
+    """
+
+    def __init__(
+        self,
+        data_dir: str | Path,
+        *,
+        queue_backend: str = "thread",
+        dispatcher: ScanDispatcher | None = None,
+    ):
         self.data_dir = Path(data_dir)
         self.data_dir.mkdir(parents=True, exist_ok=True)
         (self.data_dir / "programs").mkdir(parents=True, exist_ok=True)
+        self.queue_backend = queue_backend
+        self._dispatcher = dispatcher
         self._db_path = self.data_dir / "platform.sqlite"
         self._lock = threading.RLock()
         self._db = sqlite3.connect(str(self._db_path), check_same_thread=False)
@@ -144,8 +158,11 @@ class PlatformService:
         with self._lock:
             self._db.execute("PRAGMA journal_mode=WAL")
             self._db.executescript(_PLATFORM_SCHEMA)
+            # Upgrade Phase 2 platform.sqlite transparently
+            cols = {r["name"] for r in self._db.execute("PRAGMA table_info(scans)").fetchall()}
+            if "worker_task_id" not in cols:
+                self._db.execute("ALTER TABLE scans ADD COLUMN worker_task_id TEXT")
             self._db.commit()
-        self._active_by_program: dict[str, str] = {}
         self._cancel_events: dict[str, threading.Event] = {}
 
     def close(self) -> None:
@@ -172,6 +189,14 @@ class PlatformService:
     def _open_store(self, slug: str) -> Store:
         return Store(self._program_workdir(slug) / "bug_bounty.sqlite")
 
+    def _active_scan_id(self, slug: str) -> str | None:
+        rows = self._q(
+            "SELECT scan_id FROM scans WHERE program_slug=? AND status IN ('queued','running') "
+            "ORDER BY created_at DESC LIMIT 1",
+            (slug,),
+        )
+        return str(rows[0]["scan_id"]) if rows else None
+
     def _load_program_policy(self, slug: str) -> tuple[dict[str, Any], Policy]:
         slug = _validate_slug(slug)
         rows = self._q("SELECT * FROM programs WHERE slug=?", (slug,))
@@ -192,6 +217,12 @@ class PlatformService:
         )
         return int(cur.lastrowid)
 
+    def _is_cancel_requested(self, scan_id: str, cancel_event: threading.Event | None = None) -> bool:
+        if cancel_event is not None and cancel_event.is_set():
+            return True
+        rows = self._q("SELECT cancel_requested FROM scans WHERE scan_id=?", (scan_id,))
+        return bool(rows and rows[0]["cancel_requested"])
+
     def _serialize_program(self, row: dict[str, Any], policy: Policy) -> dict[str, Any]:
         store = self._open_store(row["slug"])
         try:
@@ -208,7 +239,7 @@ class PlatformService:
             "policy": _redact_policy(_loads(row["policy_json"], {})),
             "counts": counts,
             "last_run": last_run,
-            "active_scan_id": self._active_by_program.get(row["slug"]),
+            "active_scan_id": self._active_scan_id(row["slug"]),
             "created_at": row["created_at"],
             "updated_at": row["updated_at"],
         }
@@ -219,6 +250,7 @@ class PlatformService:
             "scan_id": d["scan_id"],
             "program": d["program_slug"],
             "engine_run_id": d["engine_run_id"],
+            "worker_task_id": d.get("worker_task_id"),
             "status": d["status"],
             "stages": _loads(d["stages_json"], []),
             "passive": _loads(d["passive_json"], []),
@@ -246,6 +278,7 @@ class PlatformService:
             "suppressed_statuses": list(SUPPRESSED_STATUSES),
             "severities": list(SEVERITIES),
             "pdf_available": pdf_available(),
+            "queue_backend": self.queue_backend,
         }
 
     def dashboard(self, program: str | None = None) -> dict[str, Any]:
@@ -320,8 +353,7 @@ class PlatformService:
         except PolicyError as exc:
             raise ApiError(400, str(exc)) from None
         resolved_slug = _validate_slug(slug or policy.slug)
-        existing = self._q("SELECT slug FROM programs WHERE slug=?", (resolved_slug,))
-        if existing:
+        if self._q("SELECT slug FROM programs WHERE slug=?", (resolved_slug,)):
             raise ApiError(409, f"program {resolved_slug!r} already exists")
         now = utcnow()
         self._program_workdir(resolved_slug).mkdir(parents=True, exist_ok=True)
@@ -335,7 +367,7 @@ class PlatformService:
         slug = _validate_slug(slug)
         if not self._q("SELECT slug FROM programs WHERE slug=?", (slug,)):
             raise ApiError(404, f"program {slug!r} not found")
-        if slug in self._active_by_program:
+        if self._active_scan_id(slug):
             raise ApiError(409, "cannot update program policy while a scan is active")
         try:
             policy = _validate_policy_dict(policy_dict)
@@ -351,7 +383,7 @@ class PlatformService:
         slug = _validate_slug(slug)
         if not self._q("SELECT slug FROM programs WHERE slug=?", (slug,)):
             raise ApiError(404, f"program {slug!r} not found")
-        if slug in self._active_by_program:
+        if self._active_scan_id(slug):
             raise ApiError(409, "cannot delete program while a scan is active")
         self._x("DELETE FROM programs WHERE slug=?", (slug,))
 
@@ -390,6 +422,19 @@ class PlatformService:
         if not rows:
             raise ApiError(404, f"scan {scan_id!r} not found")
         return self._serialize_scan(rows[0])
+
+    def _default_thread_dispatch(self, scan_id: str) -> str:
+        cancel_event = threading.Event()
+        with self._lock:
+            self._cancel_events[scan_id] = cancel_event
+        thread = threading.Thread(
+            target=self.run_scan_job,
+            args=(scan_id,),
+            kwargs={"cancel_event": cancel_event},
+            daemon=True,
+        )
+        thread.start()
+        return f"thread:{scan_id}"
 
     def create_scan(
         self,
@@ -431,12 +476,9 @@ class PlatformService:
             resolved_checks = list(dict.fromkeys(checks))
 
         with self._lock:
-            if slug in self._active_by_program:
+            if self._active_scan_id(slug):
                 raise ApiError(409, f"a scan is already active for program {slug!r}")
             scan_id = uuid.uuid4().hex[:16]
-            cancel_event = threading.Event()
-            self._active_by_program[slug] = scan_id
-            self._cancel_events[scan_id] = cancel_event
             self._x(
                 "INSERT INTO scans(scan_id, program_slug, status, stages_json, passive_json, checks_json, "
                 "force, report_format, created_at, created_by) VALUES (?,?,?,?,?,?,?,?,?,?)",
@@ -455,12 +497,21 @@ class PlatformService:
             )
             self._emit_event(scan_id, slug, "queued", f"Scan queued for {policy.program}: {', '.join(ordered_stages)}")
 
-        thread = threading.Thread(
-            target=self._run_scan_thread,
-            args=(scan_id, slug, policy, ordered_stages, resolved_passive, resolved_checks, force, fmt, cancel_event),
-            daemon=True,
-        )
-        thread.start()
+        dispatch = self._dispatcher or self._default_thread_dispatch
+        try:
+            task_id = dispatch(scan_id)
+        except Exception as exc:
+            err = f"failed to enqueue scan: {exc}"
+            self._x(
+                "UPDATE scans SET status='failed', error=?, finished_at=? WHERE scan_id=?",
+                (err, utcnow(), scan_id),
+            )
+            self._emit_event(scan_id, slug, "failed", err)
+            self._emit_event(scan_id, slug, "finished", "Scan finished with status 'failed'")
+            raise ApiError(503, err) from None
+
+        if task_id:
+            self._x("UPDATE scans SET worker_task_id=? WHERE scan_id=?", (task_id, scan_id))
         return self.get_scan(scan_id)
 
     def cancel_scan(self, scan_id: str) -> dict[str, Any]:
@@ -480,24 +531,31 @@ class PlatformService:
         )
         return self.get_scan(scan_id)
 
-    def _run_scan_thread(
-        self,
-        scan_id: str,
-        slug: str,
-        policy: Policy,
-        stages: list[str],
-        passive: list[str],
-        checks: list[str] | None,
-        force: bool,
-        fmt: str,
-        cancel_event: threading.Event,
-    ) -> None:
-        pipe: Pipeline | None = None
+    def run_scan_job(self, scan_id: str, *, cancel_event: threading.Event | None = None) -> dict[str, Any]:
+        """Execute a queued scan record from platform.sqlite. Safe to run in thread or Celery worker."""
+        scan = self.get_scan(scan_id)
+        if scan["status"] in _TERMINAL_SCAN_STATUSES:
+            return scan
+
+        slug = scan["program"]
+        stages: list[str] = scan["stages"]
+        passive: list[str] = scan["passive"]
+        checks: list[str] | None = scan["checks"]
+        force: bool = scan["force"]
+        fmt: str = scan["format"]
+
+        _, policy = self._load_program_policy(slug)
         workdir = self._program_workdir(slug)
+        pipe: Pipeline | None = None
         final_status = "completed"
         error_text: str | None = None
         stats: dict[str, Any] = {}
         try:
+            if self._is_cancel_requested(scan_id, cancel_event):
+                final_status = "cancelled"
+                self._emit_event(scan_id, slug, "cancelled", "Scan cancelled before starting")
+                return self.get_scan(scan_id)
+
             self._x("UPDATE scans SET status='running', started_at=? WHERE scan_id=?", (utcnow(), scan_id))
             self._emit_event(scan_id, slug, "started", "Scan worker started")
 
@@ -513,7 +571,7 @@ class PlatformService:
 
             upstream: list[dict[str, Any]] = []
             for stage in stages:
-                if cancel_event.is_set():
+                if self._is_cancel_requested(scan_id, cancel_event):
                     final_status = "cancelled"
                     self._emit_event(scan_id, slug, "cancelled", f"Scan cancelled before stage '{stage}'", stage=stage)
                     break
@@ -563,9 +621,8 @@ class PlatformService:
             )
             self._emit_event(scan_id, slug, "finished", f"Scan finished with status '{final_status}'")
             with self._lock:
-                if self._active_by_program.get(slug) == scan_id:
-                    self._active_by_program.pop(slug, None)
                 self._cancel_events.pop(scan_id, None)
+        return self.get_scan(scan_id)
 
     def scan_events(self, *, scan_id: str | None = None, after_id: int = 0, limit: int = 200) -> list[dict[str, Any]]:
         limit = max(1, min(limit, 500))
@@ -785,7 +842,7 @@ class PlatformService:
     ) -> dict[str, Any]:
         row, policy = self._load_program_policy(program)
         slug = row["slug"]
-        if slug in self._active_by_program:
+        if self._active_scan_id(slug):
             raise ApiError(409, "wait for the active scan to finish before generating a report")
         if fmt == "pdf" and not pdf_available():
             raise ApiError(503, "PDF export requires pandoc or wkhtmltopdf installed on the API server")
