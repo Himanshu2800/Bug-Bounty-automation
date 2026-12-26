@@ -2,12 +2,12 @@ import json
 
 import pytest
 
-from bbp.client import RateLimiter, ScopedClient
-from bbp.discovery import (CensysSource, Discovery, DnsBruteSource, SecurityTrailsSource, ShodanSource,
+from bug_bounty.client import RateLimiter, ScopedClient
+from bug_bounty.discovery import (CensysSource, Discovery, DnsBruteSource, SecurityTrailsSource, ShodanSource,
                            SourceError, VirusTotalSource)
-from bbp.scope import ScopeGate
-from bbp.store import Store
-from bbp.testing import FakeResolver
+from bug_bounty.scope import ScopeGate
+from bug_bounty.store import Store
+from bug_bounty.testing import FakeResolver
 from conftest import PUBLIC_IP, make_policy
 
 
@@ -26,12 +26,12 @@ def make_discovery(policy, fetcher, sources, store):
 # --- API-key sources -------------------------------------------------------------------------
 
 def test_virustotal_paginates_and_needs_key(policy, store, monkeypatch):
-    monkeypatch.delenv("BBP_VT_API_KEY", raising=False)
+    monkeypatch.delenv("BUG_BOUNTY_VT_API_KEY", raising=False)
     d = make_discovery(policy, lambda u, headers=None: b"[]", [VirusTotalSource()], store)
     stats = d.collect()
-    assert stats["source_errors"] and "BBP_VT_API_KEY" in stats["source_errors"][0]
+    assert stats["source_errors"] and "BUG_BOUNTY_VT_API_KEY" in stats["source_errors"][0]
 
-    monkeypatch.setenv("BBP_VT_API_KEY", "vt-secret-key")
+    monkeypatch.setenv("BUG_BOUNTY_VT_API_KEY", "vt-secret-key")
     seen_keys = []
 
     def fetcher(url, headers=None):
@@ -47,9 +47,9 @@ def test_virustotal_paginates_and_needs_key(policy, store, monkeypatch):
 
 
 def test_securitytrails_and_shodan_and_censys(policy, store, monkeypatch):
-    monkeypatch.setenv("BBP_SECURITYTRAILS_API_KEY", "st-key")
-    monkeypatch.setenv("BBP_SHODAN_API_KEY", "shodan-key")
-    monkeypatch.setenv("BBP_CENSYS_API_KEY", "censys-key")
+    monkeypatch.setenv("BUG_BOUNTY_SECURITYTRAILS_API_KEY", "st-key")
+    monkeypatch.setenv("BUG_BOUNTY_SHODAN_API_KEY", "shodan-key")
+    monkeypatch.setenv("BUG_BOUNTY_CENSYS_API_KEY", "censys-key")
 
     def st_fetch(url, headers=None):
         assert headers["APIKEY"] == "st-key"
@@ -77,7 +77,7 @@ def test_securitytrails_and_shodan_and_censys(policy, store, monkeypatch):
 
 
 def test_api_source_errors_dont_leak_the_key(policy, store, monkeypatch):
-    monkeypatch.setenv("BBP_VT_API_KEY", "super-secret-vt-key")
+    monkeypatch.setenv("BUG_BOUNTY_VT_API_KEY", "super-secret-vt-key")
 
     def fetcher(url, headers=None):
         raise SourceError("401 Unauthorized")
@@ -115,7 +115,7 @@ def test_bruteforce_needs_a_real_resolver(policy, store):
 def test_bruteforce_custom_wordlist_from_policy(tmp_path, store):
     wl = tmp_path / "words.txt"
     wl.write_text("mail\nvpn\n# comment\nAPI\n")
-    from bbp.scope import Policy
+    from bug_bounty.scope import Policy
     pol = Policy.from_dict({"program": "p", "in_scope": ["example.com", "*.example.com"], "brute_wordlist": "words.txt"},
                            base_dir=tmp_path)
     assert pol.brute_wordlist == ("mail", "vpn", "api")

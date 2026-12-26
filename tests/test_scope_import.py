@@ -1,8 +1,8 @@
 import json
 
-from bbp.cli import main as cli_main
-from bbp.scope import Policy
-from bbp.scope_import import parse_scope_text, to_policy_yaml
+from bug_bounty.cli import main as cli_main
+from bug_bounty.scope import Policy
+from bug_bounty.scope_import import parse_scope_text, to_policy_yaml
 
 
 def test_hackerone_export():

@@ -5,9 +5,9 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from bbp.client import RateLimiter, ScopedClient  # noqa: E402
-from bbp.scope import Policy  # noqa: E402
-from bbp.testing import FakeResolver, FakeTransport  # noqa: E402
+from bug_bounty.client import RateLimiter, ScopedClient  # noqa: E402
+from bug_bounty.scope import Policy  # noqa: E402
+from bug_bounty.testing import FakeResolver, FakeTransport  # noqa: E402
 
 PUBLIC_IP = "93.184.216.34"
 

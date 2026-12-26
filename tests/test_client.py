@@ -1,9 +1,9 @@
 import pytest
 
-from bbp.client import RateLimiter, ScopedClient
-from bbp.scope import ScopeViolation
-from bbp.testing import FakeResolver, FakeTransport
-from bbp.transport import RawResponse, RequestError, TlsVerifyError
+from bug_bounty.client import RateLimiter, ScopedClient
+from bug_bounty.scope import ScopeViolation
+from bug_bounty.testing import FakeResolver, FakeTransport
+from bug_bounty.transport import RawResponse, RequestError, TlsVerifyError
 from conftest import PUBLIC_IP, make_policy
 
 
@@ -12,7 +12,7 @@ def test_basic_get_applies_policy_headers_and_audits(client, transport, audit_lo
     r = client.get("https://example.com/", headers={"Authorization": "Bearer secret-token"})
     assert r.status == 200 and "Hi" in r.text
     sent = transport.calls[0]["headers"]
-    assert sent["X-Bug-Bounty"] == "researcher" and "bbp-platform" in sent["User-Agent"]
+    assert sent["X-Bug-Bounty"] == "researcher" and "bug-bounty-platform" in sent["User-Agent"]
     assert "Authorization: <redacted>" in r.request_text          # secrets never land in evidence
     assert audit_log[-1]["event"] == "request"
 

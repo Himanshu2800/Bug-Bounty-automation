@@ -2,11 +2,11 @@ import json
 
 import pytest
 
-from bbp.models import Finding, SEVERITIES, cvss_like_score
-from bbp.pdf_export import PdfExportError, available, render_pdf
-from bbp.pipeline import Pipeline
-from bbp.scope import Policy
-from bbp.triage import build_groups, render_json, render_markdown, submission_draft
+from bug_bounty.models import Finding, SEVERITIES, cvss_like_score
+from bug_bounty.pdf_export import PdfExportError, available, render_pdf
+from bug_bounty.pipeline import Pipeline
+from bug_bounty.scope import Policy
+from bug_bounty.triage import build_groups, render_json, render_markdown, submission_draft
 
 
 def test_cvss_like_score_is_monotonic_across_severities():
@@ -55,7 +55,7 @@ def _pipeline_with_one_finding(tmp_path):
                            "rate_limit": {"requests_per_second": 1000, "per_host_requests_per_second": 1000}})
     pl = Pipeline(pol, tmp_path / "work")
     pl.run_id = pl.store.start_run(pol.program, pol.digest)
-    from bbp.models import Finding
+    from bug_bounty.models import Finding
     f = Finding(category="headers.missing", title="Missing security headers", severity="low", confidence="high",
                host="example.com", asset="https://example.com/", detail="missing stuff", key_detail="x")
     pl.store.upsert_finding(f, pl.run_id)

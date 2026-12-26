@@ -2,13 +2,13 @@ import json
 
 import pytest
 
-from bbp.client import RateLimiter, ScopedClient
-from bbp.discovery import (CrtShSource, Discovery, FileSource, SourceError, WaybackSource, build_probe,
+from bug_bounty.client import RateLimiter, ScopedClient
+from bug_bounty.discovery import (CrtShSource, Discovery, FileSource, SourceError, WaybackSource, build_probe,
                            probe_signature)
-from bbp.scope import ScopeGate
-from bbp.store import Store
-from bbp.testing import FakeResolver
-from bbp.transport import RequestError
+from bug_bounty.scope import ScopeGate
+from bug_bounty.store import Store
+from bug_bounty.testing import FakeResolver
+from bug_bounty.transport import RequestError
 from conftest import make_policy
 
 

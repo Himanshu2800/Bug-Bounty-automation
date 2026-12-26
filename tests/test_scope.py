@@ -1,6 +1,6 @@
 import pytest
 
-from bbp.scope import (PolicyError, Policy, ScopeGate, ScopeViolation, canon_path, parse_rule, parse_target)
+from bug_bounty.scope import (PolicyError, Policy, ScopeGate, ScopeViolation, canon_path, parse_rule, parse_target)
 from conftest import make_policy
 
 

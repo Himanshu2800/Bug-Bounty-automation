@@ -2,24 +2,24 @@ import json
 
 import pytest
 
-from bbp.checks import CheckContext, run_checks
-from bbp.client import RateLimiter, ScopedClient
-from bbp.discovery import build_probe
-from bbp.pipeline import Pipeline
-from bbp.scope import Policy, PolicyError
-from bbp.store import Store
-from bbp.testing import FakeResolver, FakeTransport
+from bug_bounty.checks import CheckContext, run_checks
+from bug_bounty.client import RateLimiter, ScopedClient
+from bug_bounty.discovery import build_probe
+from bug_bounty.pipeline import Pipeline
+from bug_bounty.scope import Policy, PolicyError
+from bug_bounty.store import Store
+from bug_bounty.testing import FakeResolver, FakeTransport
 from conftest import PUBLIC_IP, make_policy
 
 TOKEN = "tok_live_9f8e7d6c5b4a39281706"
 APIKEY = "key_5a4b3c2d1e0f9a8b7c6d"
-AUTH = [{"hosts": ["api.example.com"], "headers": {"Authorization": "Bearer ${BBP_TOKEN}", "X-Api-Key": "${BBP_KEY}"}}]
+AUTH = [{"hosts": ["api.example.com"], "headers": {"Authorization": "Bearer ${BUG_BOUNTY_TOKEN}", "X-Api-Key": "${BUG_BOUNTY_KEY}"}}]
 
 
 @pytest.fixture(autouse=True)
 def env(monkeypatch):
-    monkeypatch.setenv("BBP_TOKEN", TOKEN)
-    monkeypatch.setenv("BBP_KEY", APIKEY)
+    monkeypatch.setenv("BUG_BOUNTY_TOKEN", TOKEN)
+    monkeypatch.setenv("BUG_BOUNTY_KEY", APIKEY)
 
 
 def mk(**over):
@@ -74,7 +74,7 @@ def test_custom_credential_headers_redacted_in_evidence_and_repr():
 
 
 def test_insecure_fallback_drops_host_credentials():
-    from bbp.transport import RawResponse, TlsVerifyError
+    from bug_bounty.transport import RawResponse, TlsVerifyError
     pol = make_policy(in_scope=["example.com", "*.example.com"], auth=AUTH, tls_insecure_fallback=True)
     t = FakeTransport()
     state = {"n": 0}
@@ -118,13 +118,13 @@ def test_full_run_leaves_no_credential_anywhere_on_disk(tmp_path):
 
 
 def test_missing_env_var_and_bad_blocks_rejected(monkeypatch):
-    monkeypatch.delenv("BBP_TOKEN")
-    with pytest.raises(PolicyError, match="BBP_TOKEN"):
+    monkeypatch.delenv("BUG_BOUNTY_TOKEN")
+    with pytest.raises(PolicyError, match="BUG_BOUNTY_TOKEN"):
         make_policy(auth=AUTH)
     bad = [{"hosts": ["10.0.0.0/8"], "headers": {"A": "b"}}, {"hosts": ["a.example.com/x"], "headers": {"A": "b"}},
            {"hosts": [], "headers": {"A": "b"}}, {"hosts": ["a.example.com"], "headers": {}},
            {"hosts": ["a.example.com"], "headers": {"Host": "evil"}}, {"hosts": ["a.example.com"], "headers": {"A": "b"}, "x": 1}]
-    monkeypatch.setenv("BBP_TOKEN", "x")
+    monkeypatch.setenv("BUG_BOUNTY_TOKEN", "x")
     for blk in bad:
         with pytest.raises(PolicyError):
             make_policy(auth=[blk])

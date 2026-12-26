@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from bbp.crawl import Crawler, pages_to_findings, supported
-from bbp.pipeline import Pipeline
-from bbp.scope import Policy, ScopeGate
+from bug_bounty.crawl import Crawler, pages_to_findings, supported
+from bug_bounty.pipeline import Pipeline
+from bug_bounty.scope import Policy, ScopeGate
 
 pytestmark = pytest.mark.skipif(not supported(), reason="playwright not installed")
 

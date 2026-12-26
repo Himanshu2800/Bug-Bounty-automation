@@ -1,10 +1,10 @@
 import pytest
 
-from bbp.checks import CheckContext, run_checks
-from bbp.discovery import build_probe
-from bbp.scope import Policy
-from bbp.store import Store
-from bbp.transport import RawResponse
+from bug_bounty.checks import CheckContext, run_checks
+from bug_bounty.discovery import build_probe
+from bug_bounty.scope import Policy
+from bug_bounty.store import Store
+from bug_bounty.transport import RawResponse
 
 HTML = {"Content-Type": "text/html"}
 
@@ -44,7 +44,7 @@ def test_open_redirect_detects_reflected_param(client, policy, store, transport)
     ctx = ctx_for(client, policy, store)
     f = run_checks(ctx, ("openredirect",))
     assert len(f) == 1 and f[0].category == "redirect.open"
-    assert "bbp-redirect-probe.invalid" in f[0].detail
+    assert "bug-bounty-redirect-probe.invalid" in f[0].detail
     assert f[0].low_signal and f[0].severity == "low"
 
 
@@ -106,7 +106,7 @@ def test_cloud_bucket_out_of_scope_reference_only(client, policy, store, transpo
 
 
 def test_cloud_bucket_in_scope_listing_detected(client, store, transport, resolver, audit_log):
-    from bbp.client import RateLimiter, ScopedClient
+    from bug_bounty.client import RateLimiter, ScopedClient
     pol = Policy.from_dict({
         "program": "p", "in_scope": ["example.com", "leaky-assets.s3.amazonaws.com"],
         "rate_limit": {"requests_per_second": 1000, "per_host_requests_per_second": 1000},
@@ -163,13 +163,13 @@ def test_auth_bypass_no_finding_when_still_forbidden(client, policy, store, tran
 
 
 def test_auth_bypass_profile_diff(monkeypatch, store, transport, resolver, audit_log):
-    from bbp.client import RateLimiter, ScopedClient
-    monkeypatch.setenv("BBP_TEST_TOKEN", "s3cr3t-token-value")
+    from bug_bounty.client import RateLimiter, ScopedClient
+    monkeypatch.setenv("BUG_BOUNTY_TEST_TOKEN", "s3cr3t-token-value")
     pol = Policy.from_dict({
         "program": "p", "in_scope": ["example.com"],
         "rate_limit": {"requests_per_second": 1000, "per_host_requests_per_second": 1000},
         "headers": {"X-Bug-Bounty": "x"},
-        "auth": [{"hosts": ["example.com"], "headers": {"Authorization": "Bearer ${BBP_TEST_TOKEN}"}}],
+        "auth": [{"hosts": ["example.com"], "headers": {"Authorization": "Bearer ${BUG_BOUNTY_TEST_TOKEN}"}}],
     })
     cl = ScopedClient(pol, transport=transport, resolver=resolver, audit=audit_log.append, limiter=RateLimiter(1000, 1000))
     transport.add("https://example.com/", headers=HTML, body="same-for-everyone")

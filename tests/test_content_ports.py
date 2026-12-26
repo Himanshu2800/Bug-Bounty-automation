@@ -1,11 +1,11 @@
 import pytest
 
-from bbp.checks import COMMON_PATHS, CheckContext, run_checks
-from bbp.client import RateLimiter, ScopedClient
-from bbp.discovery import Discovery, build_probe
-from bbp.scope import Policy, PolicyError, ScopeGate, load_policy
-from bbp.store import Store
-from bbp.testing import FakeResolver, FakeTransport
+from bug_bounty.checks import COMMON_PATHS, CheckContext, run_checks
+from bug_bounty.client import RateLimiter, ScopedClient
+from bug_bounty.discovery import Discovery, build_probe
+from bug_bounty.scope import Policy, PolicyError, ScopeGate, load_policy
+from bug_bounty.store import Store
+from bug_bounty.testing import FakeResolver, FakeTransport
 from conftest import PUBLIC_IP, make_policy
 
 HTML = {"Content-Type": "text/html"}
@@ -41,7 +41,7 @@ def test_discovers_real_paths_and_ignores_404s():
 
 
 def test_spa_catch_all_and_login_redirect_produce_nothing():
-    from bbp.transport import RawResponse
+    from bug_bounty.transport import RawResponse
     spa = "<html><title>App</title><div id=root></div></html>"
 
     class CatchAll(FakeTransport):                                  # a real SPA answers 200 index.html for every path
@@ -83,11 +83,11 @@ def test_request_cap_and_opt_in():
     ctx2 = ctx_for(make_policy(), t2)
     before = len(t2.calls)
     run_checks(ctx2)                                               # default check set: no content discovery
-    assert not any("/bbp-" in u or "/phpmyadmin" in u for u in t2.urls())
+    assert not any("/bug-bounty-" in u or "/phpmyadmin" in u for u in t2.urls())
 
 
 def test_stops_when_host_stops_answering():
-    from bbp.transport import RequestError
+    from bug_bounty.transport import RequestError
 
     class Dying(FakeTransport):
         n = 0

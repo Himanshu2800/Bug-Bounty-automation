@@ -3,7 +3,7 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "bbp-platform"
+name = "bug-bounty-platform"
 version = "1.0.0"
 description = "Scope-enforcing, read-only bug bounty recon and triage platform"
 requires-python = ">=3.10"
@@ -14,13 +14,13 @@ dev = ["pytest>=7"]
 crawl = ["playwright>=1.48"]
 
 [project.scripts]
-bbp = "bbp.cli:main"
+bug-bounty = "bug_bounty.cli:main"
 
 [tool.setuptools]
-packages = ["bbp"]
+packages = ["bug_bounty"]
 
 [tool.setuptools.package-data]
-bbp = ["ui.html"]
+bug_bounty = ["ui.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

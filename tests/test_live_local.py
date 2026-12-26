@@ -5,7 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from bbp.cli import main
+from bug_bounty.cli import main
 
 
 class Demo(BaseHTTPRequestHandler):

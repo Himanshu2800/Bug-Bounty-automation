@@ -2,9 +2,9 @@ import json
 
 import pytest
 
-from bbp.discovery import build_probe
-from bbp.fingerprint import detect_auth, detect_tech, fingerprint_service
-from bbp.scope import ScopeGate
+from bug_bounty.discovery import build_probe
+from bug_bounty.fingerprint import detect_auth, detect_tech, fingerprint_service
+from bug_bounty.scope import ScopeGate
 
 
 def rec_for(client, url, host="example.com"):
@@ -86,7 +86,7 @@ def test_path_restricted_service_skips_out_of_scope_schema_paths(policy, client,
 def test_js_fetch_budget(client, transport):
     from conftest import make_policy
     pol = make_policy(max_js_files=2)
-    from bbp.client import RateLimiter, ScopedClient
+    from bug_bounty.client import RateLimiter, ScopedClient
     c = ScopedClient(pol, transport=transport, resolver=client.resolver, limiter=RateLimiter(1000, 1000))
     scripts = "".join(f'<script src="/s{i}.js"></script>' for i in range(6))
     transport.add("https://example.com/", headers={"Content-Type": "text/html"}, body=scripts)

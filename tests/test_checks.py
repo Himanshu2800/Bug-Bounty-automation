@@ -2,10 +2,10 @@ import time
 
 import pytest
 
-from bbp.checks import CheckContext, parse_set_cookie, run_checks
-from bbp.discovery import build_probe
-from bbp.store import Store
-from bbp.transport import TlsInfo
+from bug_bounty.checks import CheckContext, parse_set_cookie, run_checks
+from bug_bounty.discovery import build_probe
+from bug_bounty.store import Store
+from bug_bounty.transport import TlsInfo
 
 HTML = {"Content-Type": "text/html"}
 
@@ -53,7 +53,7 @@ def test_good_headers_produce_no_findings(client, policy, store, transport):
 
 def test_cors_reflection_with_credentials(client, policy, store, transport):
     def route(method, url, headers):
-        from bbp.transport import RawResponse
+        from bug_bounty.transport import RawResponse
         o = headers.get("Origin")
         h = [("Content-Type", "application/json")]
         if o:
@@ -64,7 +64,7 @@ def test_cors_reflection_with_credentials(client, policy, store, transport):
     ctx = ctx_for(client, policy, store, fingerprint={"endpoints": [{"url": "https://example.com/api/me", "source": "js"}]})
     f = [x for x in run_checks(ctx, ("cors",))]
     assert len(f) == 1 and f[0].category == "cors.reflected-origin-credentials" and f[0].severity == "medium"
-    assert not f[0].low_signal and "Origin: https://bbp-cors-probe.invalid" in f[0].reproduction[0]
+    assert not f[0].low_signal and "Origin: https://bug-bounty-cors-probe.invalid" in f[0].reproduction[0]
 
 
 def test_cors_no_reflection_no_finding(client, policy, store, transport):

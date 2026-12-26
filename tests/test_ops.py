@@ -4,12 +4,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from bbp.cli import main
-from bbp.dashboard import render_dashboard
-from bbp.models import Finding
-from bbp.pipeline import Pipeline
-from bbp.scope import Policy
-from bbp.webhook import WebhookError, build_payload, send_webhook
+from bug_bounty.cli import main
+from bug_bounty.dashboard import render_dashboard
+from bug_bounty.models import Finding
+from bug_bounty.pipeline import Pipeline
+from bug_bounty.scope import Policy
+from bug_bounty.webhook import WebhookError, build_payload, send_webhook
 
 
 def _pipeline_with_findings(tmp_path):
@@ -83,7 +83,7 @@ def catcher():
 
 def test_build_payload_only_includes_new_findings(tmp_path):
     pl = _pipeline_with_findings(tmp_path)
-    from bbp.triage import build_groups
+    from bug_bounty.triage import build_groups
     groups = build_groups(pl.store, run_id=pl.run_id)
     payload = build_payload(pl.policy.program, pl.run_id, groups, "reports/report-0001.md")
     assert payload["new_findings"] == 2
@@ -135,4 +135,4 @@ def test_cli_watch_once(tmp_path):
     work = tmp_path / "w"
     rc = main(["watch", str(pol), "--workdir", str(work), "--passive", "none", "--once"])
     assert rc == 0
-    assert (work / "bbp.sqlite").exists()
+    assert (work / "bug_bounty.sqlite").exists()

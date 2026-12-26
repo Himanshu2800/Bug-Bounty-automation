@@ -1,11 +1,11 @@
 import pytest
 
-from bbp.client import RateLimiter, ScopedClient
-from bbp.pipeline import Pipeline
-from bbp.scope import ScopeGate
-from bbp.store import Store
-from bbp.takeover import analyze_host, provider_for
-from bbp.testing import FakeResolver, FakeTransport
+from bug_bounty.client import RateLimiter, ScopedClient
+from bug_bounty.pipeline import Pipeline
+from bug_bounty.scope import ScopeGate
+from bug_bounty.store import Store
+from bug_bounty.takeover import analyze_host, provider_for
+from bug_bounty.testing import FakeResolver, FakeTransport
 from conftest import PUBLIC_IP, make_policy
 
 GH = "There isn't a GitHub Pages site here."

@@ -9,9 +9,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from bbp.client import RateLimiter, ScopedClient
-from bbp.scope import Policy, ScopeViolation
-from bbp.transport import RequestError, TlsVerifyError
+from bug_bounty.client import RateLimiter, ScopedClient
+from bug_bounty.scope import Policy, ScopeViolation
+from bug_bounty.transport import RequestError, TlsVerifyError
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -95,7 +95,7 @@ def test_real_get_headers_and_body(server):
     r = c.get(f"http://127.0.0.1:{port}/echo")
     seen = r.text and json.loads(r.text)
     assert r.status == 200 and seen["x-bug-bounty"] == "me" and seen["host"] == f"127.0.0.1:{port}"
-    assert seen["user-agent"].startswith("bbp-platform")
+    assert seen["user-agent"].startswith("bug-bounty-platform")
     assert c.get(f"http://127.0.0.1:{port}/cookies").headers_all("set-cookie") == ["a=1", "b=2; Secure"]
 
 

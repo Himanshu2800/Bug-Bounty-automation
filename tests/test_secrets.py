@@ -2,12 +2,12 @@ import json
 
 import pytest
 
-from bbp.checks import CheckContext, run_checks
-from bbp.discovery import build_probe
-from bbp.fingerprint import fingerprint_service
-from bbp.scope import ScopeGate
-from bbp.secrets_scan import entropy, scan_secrets
-from bbp.store import Store
+from bug_bounty.checks import CheckContext, run_checks
+from bug_bounty.discovery import build_probe
+from bug_bounty.fingerprint import fingerprint_service
+from bug_bounty.scope import ScopeGate
+from bug_bounty.secrets_scan import entropy, scan_secrets
+from bug_bounty.store import Store
 
 AWS = "AKIAZ7QXKLMNPRSTUVWX"
 SLACK = "xoxb-6182735094516-7405926183057-Qw8ZrT2yUxLpV5nB9cMd"

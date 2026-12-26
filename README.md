@@ -1,4 +1,4 @@
-# bbp-platform
+# bug-bounty-platform
 
 A modular, scope-enforcing, **read-only** bug bounty recon and triage pipeline. Standard library plus PyYAML and
 dnspython; a few optional extras (below) unlock specific stages. Everything it produces is a *lead for manual
@@ -23,21 +23,21 @@ pip install -e .                    # core: PyYAML + dnspython
 pip install -e ".[crawl]"           # + Playwright, for the opt-in headless-browser crawl stage
 playwright install chromium         # one-time, only if you installed the crawl extra
 
-bbp init --out policy.yaml          # edit it to match the program's scope page
+bug-bounty init --out policy.yaml          # edit it to match the program's scope page
 # ...or turn a pasted/exported scope page straight into a policy:
-bbp import-scope scope.txt --out policy.yaml --program "Example Corp"
+bug-bounty import-scope scope.txt --out policy.yaml --program "Example Corp"
 
-bbp scope-check policy.yaml https://www.example.com/ admin.example.com 203.0.113.9
-bbp run policy.yaml --dry-run       # passive collection only, prints what WOULD be probed
-bbp run policy.yaml                 # all stages, report in bbp-work/<program>/reports/
-bbp findings policy.yaml
-bbp mark policy.yaml <group-or-finding-id> false_positive --note "intentional"
-bbp report policy.yaml --format json --out leads.json
-bbp report policy.yaml --format pdf --out leads.pdf    # needs pandoc or wkhtmltopdf on PATH
-bbp dashboard policy.yaml           # bbp-work/<program>/dashboard.html - one static file, no server
-bbp ui policy.yaml                  # local browser UI for runs, findings, triage and report export
-bbp run policy.yaml --webhook https://your-own-endpoint/hook   # notify yourself about new leads
-bbp watch policy.yaml --interval 3600   # simple foreground loop; use cron/systemd for real scheduling
+bug-bounty scope-check policy.yaml https://www.example.com/ admin.example.com 203.0.113.9
+bug-bounty run policy.yaml --dry-run       # passive collection only, prints what WOULD be probed
+bug-bounty run policy.yaml                 # all stages, report in bug-bounty-work/<program>/reports/
+bug-bounty findings policy.yaml
+bug-bounty mark policy.yaml <group-or-finding-id> false_positive --note "intentional"
+bug-bounty report policy.yaml --format json --out leads.json
+bug-bounty report policy.yaml --format pdf --out leads.pdf    # needs pandoc or wkhtmltopdf on PATH
+bug-bounty dashboard policy.yaml           # bug-bounty-work/<program>/dashboard.html - one static file, no server
+bug-bounty ui policy.yaml                  # local browser UI for runs, findings, triage and report export
+bug-bounty run policy.yaml --webhook https://your-own-endpoint/hook   # notify yourself about new leads
+bug-bounty watch policy.yaml --interval 3600   # simple foreground loop; use cron/systemd for real scheduling
 
 python -m pytest                    # 230+ tests: offline fakes, local-socket/TLS servers, and a real headless browser
 ```
@@ -58,7 +58,7 @@ python -m pytest                    # 230+ tests: offline fakes, local-socket/TL
 | Credentials | `Authorization`/`Cookie` are refused in global `headers` (the crawler would spray them at every discovered host). Use host-bound `auth` blocks instead (below). Per-call credentials are stripped on cross-origin redirects and never return once a chain has left its origin |
 | TLS | verification is on; `tls_insecure_fallback` is opt-in and drops credentials on the retry |
 | Rate limits | one global + per-host limiter shared by every stage; `retry` controls backoff on 429/502/503/504 (below) |
-| Audit | every request, denial, blocked redirect, TLS probe and crawl-blocked attempt is written to SQLite (`bbp audit`) |
+| Audit | every request, denial, blocked redirect, TLS probe and crawl-blocked attempt is written to SQLite (`bug-bounty audit`) |
 
 Passive sources (crt.sh, web.archive.org, and the OSINT APIs below) are third-party lookups that never touch the
 target. Their results are filtered through the gate before anything is stored.
@@ -66,17 +66,17 @@ target. Their results are filtered through the gate before anything is stored.
 ## Stages and hand-off (Parts 2-5)
 
 Stages exchange normalised JSON records, written one-per-line to `runs/<n>/01_discover.jsonl`, `02_takeover.jsonl`,
-`03_fingerprint.jsonl`, `04_checks.jsonl`, `05_crawl.jsonl`. Run any subset: `bbp run policy.yaml --stages fingerprint,checks`.
+`03_fingerprint.jsonl`, `04_checks.jsonl`, `05_crawl.jsonl`. Run any subset: `bug-bounty run policy.yaml --stages fingerprint,checks`.
 
 * **Discovery**: policy seeds + passive sources + `--seeds file` -> scope filter -> live probes on `probe_ports`.
   Passive sources: `crtsh`, `wayback` (default), plus opt-in `virustotal`, `securitytrails`, `shodan`, `censys` (each
-  needs its own API key as an environment variable - `BBP_VT_API_KEY`, `BBP_SECURITYTRAILS_API_KEY`,
-  `BBP_SHODAN_API_KEY`, `BBP_CENSYS_API_KEY`) and `bruteforce` (DNS-only subdomain brute force against a built-in
+  needs its own API key as an environment variable - `BUG_BOUNTY_VT_API_KEY`, `BUG_BOUNTY_SECURITYTRAILS_API_KEY`,
+  `BUG_BOUNTY_SHODAN_API_KEY`, `BUG_BOUNTY_CENSYS_API_KEY`) and `bruteforce` (DNS-only subdomain brute force against a built-in
   ~150-word list or a custom `brute_wordlist`; never sends an HTTP request itself, only resolves names). Path-restricted
   programs are probed at their allowed prefix (e.g. `/v1/`). Single-IP rules are seeded; CIDR ranges only expand if you
   set `expand_cidr_limit`. `probe_ports: extended` also probes 3000, 5000, 8000, 8008, 8080, 8081, 8443, 8888, 9000,
   9090 and allows those ports for every in-scope host, so only use it if the program's scope covers them.
-* **Scope import** (`bbp import-scope`): turns a pasted/exported HackerOne, Bugcrowd or Intigriti JSON export, a CSV, or
+* **Scope import** (`bug-bounty import-scope`): turns a pasted/exported HackerOne, Bugcrowd or Intigriti JSON export, a CSV, or
   plain scope-page text/Markdown into a ready-to-edit policy file. Non-web asset types (mobile apps, hardware,
   executables, ...) are listed separately and never turned into scope rules. **Always review the result** - an importer
   can misread a program's scope page, and an empty `in_scope` is refused by the policy loader either way.
@@ -97,7 +97,7 @@ Stages exchange normalised JSON records, written one-per-line to `runs/<n>/01_di
   finding), never follow redirects, and redact secret values before anything is stored. Budget: roughly 20-40 requests
   per service by default.
   - `openredirect`: replaces redirect-looking query parameters (`url`, `next`, `return`, `redirect_uri`, ...) found in
-    historical URLs with a fixed, non-resolving probe URL (`https://bbp-redirect-probe.invalid/ok`, same technique as
+    historical URLs with a fixed, non-resolving probe URL (`https://bug-bounty-redirect-probe.invalid/ok`, same technique as
     the CORS probe-origin check) and checks whether the server reflects it unchanged into `Location`. The probe
     domain never resolves, so nothing is ever actually requested outside scope even if a redirect were followed
     (it isn't - `follow=False`).
@@ -164,8 +164,8 @@ Credentials are bound to hosts, never global, and always read from the environme
 auth:
   - hosts: ["api.example.com", "*.app.example.com"]
     headers:
-      Authorization: "Bearer ${BBP_API_TOKEN}"
-      X-Api-Key: "${BBP_API_KEY}"
+      Authorization: "Bearer ${BUG_BOUNTY_API_TOKEN}"
+      X-Api-Key: "${BUG_BOUNTY_API_KEY}"
 ```
 
 They are attached only to requests for those hosts, only over https (`allow_http: true` overrides), dropped on any hop
@@ -196,19 +196,19 @@ anti-DNS-rebinding IP pinning this platform otherwise always applies does not co
 
 * **Formats**: `--format md` (default), `json`, or `pdf` (needs `pandoc` or `wkhtmltopdf` on `PATH`; falls back to
   Markdown with a logged warning if neither is available rather than failing the whole run).
-* **Dashboard** (`bbp dashboard policy.yaml`): one static, self-contained HTML file - no server, no external JS/CSS/CDN
+* **Dashboard** (`bug-bounty dashboard policy.yaml`): one static, self-contained HTML file - no server, no external JS/CSS/CDN
   - with severity counts, a sortable/filterable findings table, and NEW badges. Safe to open straight from disk or
   drop in a shared folder.
-* **Browser UI** (`bbp ui policy.yaml`): a local interface for starting policy-scoped runs, viewing scope and run
+* **Browser UI** (`bug-bounty ui policy.yaml`): a local interface for starting policy-scoped runs, viewing scope and run
   activity, searching and triaging findings, and downloading Markdown or JSON reports. It binds only to `127.0.0.1`,
   requires a per-session token for run/triage/report actions, and loads no external resources. Stop it with Ctrl-C.
 * **Webhooks** (`--webhook URL` on `run` or `watch`): POSTs a small JSON summary (counts by severity, up to 50 new
   finding titles/categories/scores, the report path) to **your own** notification endpoint when a run has new
   findings. This never goes through the scope gate - the destination is your tooling (Slack/Discord/a ticket queue),
   not the target - and it never fires when a run found nothing new.
-* **`bbp watch policy.yaml --interval 3600`**: a simple foreground loop around `bbp run`, mainly for a quick local
+* **`bug-bounty watch policy.yaml --interval 3600`**: a simple foreground loop around `bug-bounty run`, mainly for a quick local
   trial. It is not a scheduler or a daemon - for anything that needs to keep running unattended, use cron, systemd, or
-  your platform's own scheduled-task mechanism to call `bbp run` directly.
+  your platform's own scheduled-task mechanism to call `bug-bounty run` directly.
 
 ## Known limits
 

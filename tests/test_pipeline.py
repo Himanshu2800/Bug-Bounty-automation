@@ -2,11 +2,11 @@ import json
 
 import pytest
 
-from bbp.client import RateLimiter
-from bbp.cli import main as cli_main
-from bbp.pipeline import Pipeline
-from bbp.testing import FakeResolver, FakeTransport
-from bbp.transport import RawResponse
+from bug_bounty.client import RateLimiter
+from bug_bounty.cli import main as cli_main
+from bug_bounty.pipeline import Pipeline
+from bug_bounty.testing import FakeResolver, FakeTransport
+from bug_bounty.transport import RawResponse
 from conftest import PUBLIC_IP, make_policy
 
 HTML = {"Content-Type": "text/html"}
@@ -67,7 +67,7 @@ def test_end_to_end_run(tmp_path):
             "headers.version-disclosure"} <= set(groups)
 
     # dedup: same missing-header set on example.com and www.example.com -> one group, two affected assets
-    from bbp.triage import build_groups
+    from bug_bounty.triage import build_groups
     gs = build_groups(p.store)
     hdr = next(g for g in gs if g["category"] == "headers.missing")
     assert hdr["affected"] == ["https://example.com/", "https://www.example.com/"] and len(hdr["finding_ids"]) == 2
@@ -206,7 +206,7 @@ def test_cli_mark_and_findings(tmp_path, capsys):
     pol = tmp_path / "policy.yaml"
     cli_main(["init", "--out", str(pol)])
     work = tmp_path / "w"
-    p = Pipeline(__import__("bbp.scope", fromlist=["load_policy"]).load_policy(pol), work, transport=build_site(),
+    p = Pipeline(__import__("bug_bounty.scope", fromlist=["load_policy"]).load_policy(pol), work, transport=build_site(),
                  resolver=FakeResolver(default_ip=PUBLIC_IP), fetcher=fetcher, log=lambda m: None,
                  limiter=RateLimiter(1000, 1000))
     p.run(passive=["crtsh"])

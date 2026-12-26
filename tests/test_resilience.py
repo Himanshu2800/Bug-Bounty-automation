@@ -2,10 +2,10 @@ import time
 
 import pytest
 
-from bbp.client import RateLimiter, Resolver, ScopedClient
-from bbp.scope import PolicyError
-from bbp.testing import FakeResolver, FakeTransport
-from bbp.transport import RawResponse, RequestError
+from bug_bounty.client import RateLimiter, Resolver, ScopedClient
+from bug_bounty.scope import PolicyError
+from bug_bounty.testing import FakeResolver, FakeTransport
+from bug_bounty.transport import RawResponse, RequestError
 from conftest import PUBLIC_IP, make_policy
 
 HTML = {"Content-Type": "text/html"}
@@ -100,7 +100,7 @@ def test_proxy_still_scope_gated():
     pol = make_policy(proxy="http://127.0.0.1:8080")
     t = FakeTransport()
     c = ScopedClient(pol, transport=t, resolver=FakeResolver(default_ip=PUBLIC_IP), limiter=RateLimiter(1000, 1000))
-    from bbp.scope import ScopeViolation
+    from bug_bounty.scope import ScopeViolation
     with pytest.raises(ScopeViolation):
         c.get("https://evil.com/")
     assert t.calls == []
