@@ -1,0 +1,121 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: "${POSTGRES_USER:-postgres}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}"
+      POSTGRES_DB: "${POSTGRES_DB:-bug_bounty}"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks: [internal]
+    security_opt: [no-new-privileges:true]
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    networks: [internal]
+    security_opt: [no-new-privileges:true]
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      BB_DATA_DIR: /data/api
+      BB_DATABASE_URL: "postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-bug_bounty}"
+      BB_QUEUE_BACKEND: celery
+      BB_REDIS_URL: redis://redis:6379/0
+      BB_API_KEY: "${BB_API_KEY:-}"
+      BB_ADMIN_USERNAME: "${BB_ADMIN_USERNAME:-admin}"
+      BB_ADMIN_PASSWORD: "${BB_ADMIN_PASSWORD:?set BB_ADMIN_PASSWORD}"
+      BB_SESSION_SECRET: "${BB_SESSION_SECRET:?set BB_SESSION_SECRET}"
+      BB_COOKIE_SECURE: "${BB_COOKIE_SECURE:-true}"
+      BB_CORS_ORIGINS: "${BB_CORS_ORIGINS:-}"
+      BB_API_RATE_LIMIT_PER_MINUTE: "${BB_API_RATE_LIMIT_PER_MINUTE:-120}"
+      BB_METRICS_PUBLIC: "false"
+    volumes:
+      - bb_api_data:/data/api
+    ports:
+      - "127.0.0.1:8000:8000"
+    networks: [internal, edge]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cpus: 1.5
+    mem_limit: 1g
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+      args:
+        INSTALL_CRAWL: "${INSTALL_CRAWL:-false}"
+        INSTALL_PDF: "${INSTALL_PDF:-false}"
+    restart: unless-stopped
+    init: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      BB_DATA_DIR: /data/api
+      BB_DATABASE_URL: "postgresql+psycopg://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-bug_bounty}"
+      BB_REDIS_URL: redis://redis:6379/0
+    volumes:
+      - bb_api_data:/data/api
+    networks: [internal, egress]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cpus: 2.0
+    mem_limit: 2g
+    shm_size: 256m
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+      args:
+        API_INTERNAL_URL: http://api:8000
+    restart: unless-stopped
+    depends_on:
+      - api
+    environment:
+      API_INTERNAL_URL: http://api:8000
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks: [edge]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    cpus: 1.0
+    mem_limit: 768m
+
+networks:
+  internal:
+    internal: true
+  edge:
+  egress:
+
+volumes:
+  pg_data:
+  redis_data:
+  bb_api_data:

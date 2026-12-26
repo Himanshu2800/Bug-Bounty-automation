@@ -31,6 +31,8 @@ class Settings:
     redis_url: str = "redis://127.0.0.1:6379/0"
     celery_broker_url: str = ""
     celery_result_backend: str = ""
+    rate_limit_per_minute: int = 120
+    metrics_public: bool = False
 
     @property
     def auth_configured(self) -> bool:
@@ -63,4 +65,6 @@ class Settings:
             redis_url=os.environ.get("BB_REDIS_URL", "redis://127.0.0.1:6379/0"),
             celery_broker_url=os.environ.get("BB_CELERY_BROKER_URL", ""),
             celery_result_backend=os.environ.get("BB_CELERY_RESULT_BACKEND", ""),
+            rate_limit_per_minute=max(0, int(os.environ.get("BB_API_RATE_LIMIT_PER_MINUTE", "120"))),
+            metrics_public=_parse_bool(os.environ.get("BB_METRICS_PUBLIC"), default=False),
         )

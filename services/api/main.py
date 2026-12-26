@@ -3,15 +3,18 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
+import uuid
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
 
 from .auth import Principal, create_session_token, require_auth, verify_password_login
 from .config import Settings
+from .observability import MetricsRegistry, SlidingWindowRateLimiter, configure_json_logger
 from .schemas import (
     FindingUpdateRequest,
     LoginRequest,
@@ -24,6 +27,7 @@ from .schemas import (
 from .service import ApiError, PlatformService, ScanDispatcher
 
 _TERMINAL_EVENTS = {"finished"}
+_RATE_LIMIT_EXEMPT = frozenset({"/api/v1/health", "/api/v1/ready"})
 
 
 def _build_dispatcher(cfg: Settings) -> ScanDispatcher | None:
@@ -38,10 +42,27 @@ def _build_dispatcher(cfg: Settings) -> ScanDispatcher | None:
     return _enqueue
 
 
+def _check_redis(url: str) -> tuple[bool, str]:
+    try:
+        import redis
+
+        client = redis.from_url(url, socket_connect_timeout=1.5, socket_timeout=1.5)
+        try:
+            client.ping()
+        finally:
+            client.close()
+        return True, "ok"
+    except Exception as exc:
+        return False, str(exc)
+
+
 def create_app(settings: Settings | None = None, *, dispatcher: ScanDispatcher | None = None) -> FastAPI:
     cfg = settings or Settings.from_env()
     resolved_dispatcher = dispatcher if dispatcher is not None else _build_dispatcher(cfg)
     service = PlatformService(cfg.data_dir, queue_backend=cfg.queue_backend, dispatcher=resolved_dispatcher)
+    logger = configure_json_logger()
+    metrics = MetricsRegistry()
+    limiter = SlidingWindowRateLimiter(limit=cfg.rate_limit_per_minute, window_seconds=60.0)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -52,12 +73,13 @@ def create_app(settings: Settings | None = None, *, dispatcher: ScanDispatcher |
 
     app = FastAPI(
         title="Bug Bounty Platform API",
-        version="0.3.0",
+        version="0.6.0",
         description="Read-only, scope-enforcing reconnaissance and triage API.",
         lifespan=lifespan,
     )
     app.state.settings = cfg
     app.state.service = service
+    app.state.metrics = metrics
 
     if cfg.cors_origins:
         app.add_middleware(
@@ -65,28 +87,85 @@ def create_app(settings: Settings | None = None, *, dispatcher: ScanDispatcher |
             allow_origins=list(cfg.cors_origins),
             allow_credentials=True,
             allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-            allow_headers=["Authorization", "Content-Type"],
+            allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
         )
 
     @app.middleware("http")
-    async def security_headers(request: Request, call_next):
+    async def observability_and_security(request: Request, call_next):
+        req_id = request.headers.get("X-Request-ID", "")[:64] or uuid.uuid4().hex[:16]
+        path = request.url.path
+        started = time.perf_counter()
+
+        if path not in _RATE_LIMIT_EXEMPT:
+            client_key = request.client.host if request.client else "unknown"
+            if not limiter.allow(client_key):
+                response = JSONResponse(status_code=429, content={"detail": "rate limit exceeded"})
+                response.headers["X-Request-ID"] = req_id
+                metrics.observe_request(request.method, path, 429, (time.perf_counter() - started) * 1000.0)
+                return response
+
         response = await call_next(request)
+        duration_ms = (time.perf_counter() - started) * 1000.0
+        response.headers["X-Request-ID"] = req_id
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"
-        if request.url.path.startswith("/api/"):
+        if path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"
+
+        route = request.scope.get("route")
+        metric_path = getattr(route, "path", path)
+        metrics.observe_request(request.method, metric_path, response.status_code, duration_ms)
+        logger.info(
+            "http_request",
+            extra={
+                "structured": {
+                    "request_id": req_id,
+                    "method": request.method,
+                    "path": metric_path,
+                    "status": response.status_code,
+                    "duration_ms": round(duration_ms, 2),
+                }
+            },
+        )
         return response
 
     @app.exception_handler(ApiError)
     async def api_error_handler(_request: Request, exc: ApiError):
         return JSONResponse(status_code=exc.status_code, content={"detail": exc.message})
 
-    # -- public health ---------------------------------------------------------------------
+    # -- public health / readiness / metrics -----------------------------------------------
 
     @app.get("/api/v1/health")
     def health() -> dict:
         return {"status": "ok", "auth_configured": cfg.auth_configured, "queue_backend": cfg.queue_backend}
+
+    @app.get("/api/v1/ready")
+    def ready(response: Response) -> dict:
+        checks: dict[str, str] = {}
+        ok = True
+        try:
+            service._q("SELECT 1")
+            checks["database"] = "ok"
+        except Exception as exc:
+            ok = False
+            checks["database"] = f"error: {exc}"
+        if cfg.queue_backend == "celery" and dispatcher is None:
+            redis_ok, redis_msg = _check_redis(cfg.resolved_broker_url)
+            checks["redis"] = redis_msg if redis_ok else f"error: {redis_msg}"
+            ok = ok and redis_ok
+        else:
+            checks["queue"] = "ok"
+        if not ok:
+            response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        return {"ready": ok, "checks": checks}
+
+    @app.get("/api/v1/metrics", response_class=PlainTextResponse)
+    def prometheus_metrics(request: Request) -> PlainTextResponse:
+        if not cfg.metrics_public:
+            # Reuse strict auth check unless operator explicitly opted into public scraping
+            require_auth(request, cfg)
+        return PlainTextResponse(metrics.render_prometheus(), media_type="text/plain; version=0.0.4; charset=utf-8")
 
     # -- auth ------------------------------------------------------------------------------
 
