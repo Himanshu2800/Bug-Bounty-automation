@@ -34,7 +34,9 @@ export default function SettingsPage() {
           <dl className="space-y-2 text-sm">
             <div className="flex justify-between">
               <dt className="text-slate-400">User</dt>
-              <dd className="font-mono text-white">{me?.user ?? "—"}</dd>
+              <dd className="font-mono text-white">
+                {me?.user ?? "—"}{me?.role === "guest" ? " · guest (read-only)" : ""}
+              </dd>
             </div>
             <div className="flex justify-between">
               <dt className="text-slate-400">Auth method</dt>

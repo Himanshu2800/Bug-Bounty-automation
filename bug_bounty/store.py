@@ -64,7 +64,8 @@ class Store:
                 program_slug = path_parts[index + 1]
                 safe_slug = re.sub(r"[^a-zA-Z0-9_]", "_", program_slug)[:40] or "program"
                 suffix = hashlib.sha256(program_slug.encode("utf-8")).hexdigest()[:8]
-                schema = f"bbp_{safe_slug}_{suffix}"
+                namespace = "guest" if "guest" in path_parts[:index] else ""
+                schema = f"bbp_{namespace}_{safe_slug}_{suffix}" if namespace else f"bbp_{safe_slug}_{suffix}"
         self._db = DatabaseConnection(database_url or self.path, schema=schema)
         self._db.row_factory = sqlite3.Row
         self._lock = threading.RLock()
