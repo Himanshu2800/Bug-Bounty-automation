@@ -48,11 +48,16 @@ class Settings:
 
     @classmethod
     def from_env(cls) -> "Settings":
-        backend = os.environ.get("BB_QUEUE_BACKEND", "thread").strip().lower()
-        if backend not in ("thread", "celery"):
-            backend = "thread"
+        is_vercel = os.environ.get("VERCEL") == "1"
+        default_backend = "inline" if is_vercel else "thread"
+        backend = os.environ.get("BB_QUEUE_BACKEND", default_backend).strip().lower()
+        if backend not in ("thread", "celery", "inline"):
+            backend = default_backend
         return cls(
-            data_dir=Path(os.environ.get("BB_DATA_DIR", "bug-bounty-api-data")),
+            data_dir=Path(os.environ.get(
+                "BB_DATA_DIR",
+                "/tmp/bug-bounty-api-data" if is_vercel else "bug-bounty-api-data",
+            )),
             api_key=os.environ.get("BB_API_KEY", ""),
             admin_username=os.environ.get("BB_ADMIN_USERNAME", "admin"),
             admin_password=os.environ.get("BB_ADMIN_PASSWORD", ""),

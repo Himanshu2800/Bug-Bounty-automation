@@ -10,7 +10,7 @@ from typing import AsyncIterator
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, StreamingResponse
+from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 
 from .auth import Principal, create_session_token, require_auth, verify_password_login
 from .config import Settings
@@ -352,8 +352,12 @@ def create_app(settings: Settings | None = None, *, dispatcher: ScanDispatcher |
 
     @app.get("/api/v1/reports/{report_id}/download")
     def download_report(report_id: str, _principal: Principal = Depends(require_auth)):
-        path, filename, media_type = service.get_report_file(report_id)
-        return FileResponse(path=path, filename=filename, media_type=media_type)
+        content, filename, media_type = service.get_report_content(report_id)
+        return Response(
+            content=content,
+            media_type=media_type,
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
 
     # -- server-sent events ----------------------------------------------------------------
 
@@ -386,3 +390,7 @@ def create_app(settings: Settings | None = None, *, dispatcher: ScanDispatcher |
         )
 
     return app
+
+
+# Vercel Services uses this ASGI application for the Python backend.
+app = create_app()

@@ -5,13 +5,17 @@ stage when the probe signature it last processed differs from its current probe 
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import os
+import re
 import sqlite3
 import threading
 from pathlib import Path
 
 from .models import Finding, sev_rank
 from .util import utcnow
+from .database import DatabaseConnection
 
 SUPPRESSED_STATUSES = ("false_positive", "duplicate", "accepted_risk", "submitted", "resolved")
 STATUSES = ("new", "triaged") + SUPPRESSED_STATUSES
@@ -49,13 +53,23 @@ def _loads(s, default):
 class Store:
     def __init__(self, path: str | Path):
         self.path = str(path)
+        database_url = os.environ.get("BB_DATABASE_URL") or os.environ.get("DATABASE_URL")
         if self.path != ":memory:":
             Path(self.path).parent.mkdir(parents=True, exist_ok=True)
-        self._db = sqlite3.connect(self.path, check_same_thread=False)
+        schema = "bb_program_default"
+        path_parts = Path(self.path).parts
+        if "programs" in path_parts:
+            index = path_parts.index("programs")
+            if index + 1 < len(path_parts):
+                program_slug = path_parts[index + 1]
+                safe_slug = re.sub(r"[^a-zA-Z0-9_]", "_", program_slug)[:40] or "program"
+                suffix = hashlib.sha256(program_slug.encode("utf-8")).hexdigest()[:8]
+                schema = f"bbp_{safe_slug}_{suffix}"
+        self._db = DatabaseConnection(database_url or self.path, schema=schema)
         self._db.row_factory = sqlite3.Row
         self._lock = threading.RLock()
         with self._lock:
-            if self.path != ":memory:":
+            if not self._db.is_postgres and self.path != ":memory:":
                 self._db.execute("PRAGMA journal_mode=WAL")
             self._db.executescript(_SCHEMA)
             self._db.commit()
