@@ -190,7 +190,7 @@ class Store:
 
     def pending_services(self, stage: str) -> list[dict]:
         col = {"fingerprint": "fp_hash", "checks": "chk_hash"}[stage]
-        rows = self._q(f"SELECT * FROM assets WHERE kind='service' AND live=1 AND {col} IS NOT probe_hash ORDER BY value")
+        rows = self._q(f"SELECT * FROM assets WHERE kind='service' AND live=1 AND COALESCE({col}, '') <> COALESCE(probe_hash, '') ORDER BY value")
         return [self._asset(r) for r in rows]
 
     def save_fingerprint(self, value: str, fp: dict, tags: list[str], risk: float) -> None:
