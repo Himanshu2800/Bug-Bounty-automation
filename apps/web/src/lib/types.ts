@@ -4,6 +4,7 @@ export interface AuthMe {
   user: string;
   method: "session" | "api_key";
   role: "admin" | "guest";
+  workspace?: "main" | "demo";
 }
 
 export interface ApiMeta {

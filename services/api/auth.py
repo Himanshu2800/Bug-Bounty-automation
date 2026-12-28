@@ -73,40 +73,27 @@ def verify_session_token(settings: Settings, token: str) -> Principal | None:
         or role not in ("admin", "guest")
     ):
         return None
-    if role == "guest" and not settings.guest_password:
-        return None
     if role == "admin" and not settings.admin_password:
         return None
     return Principal(subject=sub, method="session", role=role)
 
 
-def password_login_role(settings: Settings, username: str, password: str) -> str | None:
-    configured = (
-        (settings.admin_username, settings.admin_password, "admin"),
-        (settings.guest_username, settings.guest_password, "guest"),
-    )
-    if not settings.session_secret or not any(secret for _, secret, _ in configured):
+def verify_password_login(settings: Settings, username: str, password: str) -> bool:
+    if not (settings.admin_password and settings.session_secret):
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="password login is not configured (set an admin or guest password and BB_SESSION_SECRET)",
+            detail="password login is not configured (set BB_ADMIN_PASSWORD and BB_SESSION_SECRET)",
         )
-
-    supplied_user = hashlib.sha256(username.encode("utf-8")).digest()
-    supplied_password = hashlib.sha256(password.encode("utf-8")).digest()
-    matched_role = None
-    for configured_user, configured_password, role in configured:
-        user_ok = secrets.compare_digest(supplied_user, hashlib.sha256(configured_user.encode("utf-8")).digest())
-        password_ok = secrets.compare_digest(
-            supplied_password,
-            hashlib.sha256(configured_password.encode("utf-8")).digest(),
-        )
-        if configured_password and user_ok and password_ok:
-            matched_role = role
-    return matched_role
-
-
-def verify_password_login(settings: Settings, username: str, password: str) -> bool:
-    return password_login_role(settings, username, password) is not None
+    # Hash both sides to avoid leaking length differences via comparison timing.
+    user_ok = secrets.compare_digest(
+        hashlib.sha256(username.encode("utf-8")).digest(),
+        hashlib.sha256(settings.admin_username.encode("utf-8")).digest(),
+    )
+    pass_ok = secrets.compare_digest(
+        hashlib.sha256(password.encode("utf-8")).digest(),
+        hashlib.sha256(settings.admin_password.encode("utf-8")).digest(),
+    )
+    return user_ok and pass_ok
 
 def get_settings(request: Request) -> Settings:
     return request.app.state.settings

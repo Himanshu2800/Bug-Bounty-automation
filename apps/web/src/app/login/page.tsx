@@ -30,6 +30,19 @@ export default function LoginPage() {
     }
   }
 
+  async function onGuestLogin() {
+    setError(null);
+    setLoading(true);
+    try {
+      await apiFetch("/api/v1/auth/guest", { method: "POST" });
+      router.replace("/overview");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Guest session failed");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <div className="flex min-h-screen items-center justify-center p-6">
       <div className="card w-full max-w-md p-8">
@@ -76,6 +89,14 @@ export default function LoginPage() {
             {loading ? "Signing in…" : "Sign in"}
           </button>
         </form>
+        <div className="mt-5 border-t border-line pt-4">
+          <p className="mb-3 text-xs text-slate-400">
+            Open the isolated demo workspace. Its sample data is separate from the admin workspace.
+          </p>
+          <button type="button" onClick={onGuestLogin} disabled={loading} className="btn w-full justify-center">
+            {loading ? "Opening demo…" : "Continue as guest"}
+          </button>
+        </div>
       </div>
     </div>
   );

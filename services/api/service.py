@@ -151,6 +151,7 @@ class PlatformService:
         *,
         queue_backend: str = "thread",
         dispatcher: ScanDispatcher | None = None,
+        database_schema: str = "bb_platform",
     ):
         self.data_dir = Path(data_dir)
         self.data_dir.mkdir(parents=True, exist_ok=True)
@@ -160,7 +161,7 @@ class PlatformService:
         self._db_path = self.data_dir / "platform.sqlite"
         self._lock = threading.RLock()
         database_url = os.environ.get("BB_DATABASE_URL") or os.environ.get("DATABASE_URL")
-        self._db = DatabaseConnection(database_url or str(self._db_path), schema="bb_platform")
+        self._db = DatabaseConnection(database_url or str(self._db_path), schema=database_schema)
         self._db.row_factory = sqlite3.Row
         with self._lock:
             if not self._db.is_postgres:

@@ -115,7 +115,14 @@ export function AppShell({ title, subtitle, children }: { title: string; subtitl
             </button>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-7xl flex-1 p-6">{children}</main>
+        <main className="mx-auto w-full max-w-7xl flex-1 p-6">
+          {me?.role === "guest" && (
+            <div className="mb-5 rounded-lg border border-teal-500/30 bg-teal-500/10 px-4 py-3 text-sm text-teal-100">
+              Demo workspace · read-only · synthetic data isolated from the admin workspace.
+            </div>
+          )}
+          {children}
+        </main>
       </div>
     </div>
   );
