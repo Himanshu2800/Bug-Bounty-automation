@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import re
 import sqlite3
 import threading
@@ -24,6 +25,7 @@ from bug_bounty.scope import Policy, PolicyError, ScopeGate
 from bug_bounty.store import STATUSES, SUPPRESSED_STATUSES, Store
 from bug_bounty.triage import build_groups, submission_draft
 from bug_bounty.util import utcnow
+from bug_bounty.database import DatabaseConnection
 
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
 _ID_PREFIX_RE = re.compile(r"^[a-f0-9]{4,64}$")
@@ -85,6 +87,10 @@ CREATE TABLE IF NOT EXISTS reports (
   created_by TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_reports_program ON reports(program_slug);
+CREATE TABLE IF NOT EXISTS report_artifacts (
+  report_id TEXT PRIMARY KEY,
+  content BLOB NOT NULL
+);
 """
 
 
@@ -153,13 +159,23 @@ class PlatformService:
         self._dispatcher = dispatcher
         self._db_path = self.data_dir / "platform.sqlite"
         self._lock = threading.RLock()
-        self._db = sqlite3.connect(str(self._db_path), check_same_thread=False)
+        database_url = os.environ.get("BB_DATABASE_URL") or os.environ.get("DATABASE_URL")
+        self._db = DatabaseConnection(database_url or str(self._db_path), schema="bb_platform")
         self._db.row_factory = sqlite3.Row
         with self._lock:
-            self._db.execute("PRAGMA journal_mode=WAL")
+            if not self._db.is_postgres:
+                self._db.execute("PRAGMA journal_mode=WAL")
             self._db.executescript(_PLATFORM_SCHEMA)
-            # Upgrade Phase 2 platform.sqlite transparently
-            cols = {r["name"] for r in self._db.execute("PRAGMA table_info(scans)").fetchall()}
+            # Upgrade older local SQLite deployments transparently.
+            if self._db.is_postgres:
+                cols = {
+                    r["name"] for r in self._db.execute(
+                        "SELECT column_name AS name FROM information_schema.columns "
+                        "WHERE table_schema=current_schema() AND table_name='scans'"
+                    ).fetchall()
+                }
+            else:
+                cols = {r["name"] for r in self._db.execute("PRAGMA table_info(scans)").fetchall()}
             if "worker_task_id" not in cols:
                 self._db.execute("ALTER TABLE scans ADD COLUMN worker_task_id TEXT")
             self._db.commit()
@@ -496,6 +512,12 @@ class PlatformService:
                 ),
             )
             self._emit_event(scan_id, slug, "queued", f"Scan queued for {policy.program}: {', '.join(ordered_stages)}")
+
+        if self.queue_backend == "inline":
+            task_id = f"inline:{scan_id}"
+            self._x("UPDATE scans SET worker_task_id=? WHERE scan_id=?", (task_id, scan_id))
+            self.run_scan_job(scan_id)
+            return self.get_scan(scan_id)
 
         dispatch = self._dispatcher or self._default_thread_dispatch
         try:
@@ -870,6 +892,10 @@ class PlatformService:
             "include_suppressed, created_at, created_by) VALUES (?,?,?,?,?,?,?,?,?)",
             (report_id, slug, fmt, path.name, rel_path, min_severity, int(include_suppressed), now, created_by),
         )
+        self._x(
+            "INSERT INTO report_artifacts(report_id, content) VALUES (?,?)",
+            (report_id, path.read_bytes()),
+        )
         return {
             "report_id": report_id,
             "program": slug,
@@ -880,6 +906,25 @@ class PlatformService:
             "created_at": now,
             "created_by": created_by,
         }
+
+    def get_report_content(self, report_id: str) -> tuple[bytes, str, str]:
+        rows = self._q(
+            "SELECT r.filename, r.format, a.content FROM reports r "
+            "LEFT JOIN report_artifacts a ON a.report_id=r.report_id WHERE r.report_id=?",
+            (report_id,),
+        )
+        if not rows:
+            raise ApiError(404, f"report {report_id!r} not found")
+        row = dict(rows[0])
+        media_type = {
+            "json": "application/json",
+            "md": "text/markdown; charset=utf-8",
+            "pdf": "application/pdf",
+        }.get(row["format"], "application/octet-stream")
+        if row["content"] is not None:
+            return bytes(row["content"]), row["filename"], media_type
+        path, filename, media_type = self.get_report_file(report_id)
+        return path.read_bytes(), filename, media_type
 
     def get_report_file(self, report_id: str) -> tuple[Path, str, str]:
         rows = self._q("SELECT * FROM reports WHERE report_id=?", (report_id,))

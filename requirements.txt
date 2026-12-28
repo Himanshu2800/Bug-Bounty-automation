@@ -1,0 +1,5 @@
+PyYAML>=6.0
+dnspython>=2.4
+fastapi>=0.115
+uvicorn[standard]>=0.30
+psycopg[binary]>=3.2
