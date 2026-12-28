@@ -22,6 +22,8 @@ class Settings:
     api_key: str = ""
     admin_username: str = "admin"
     admin_password: str = ""
+    guest_username: str = "guest"
+    guest_password: str = ""
     session_secret: str = ""
     session_ttl_seconds: int = 86400
     cookie_name: str = "bb_session"
@@ -36,7 +38,11 @@ class Settings:
 
     @property
     def auth_configured(self) -> bool:
-        return bool(self.api_key or (self.admin_password and self.session_secret))
+        return bool(
+            self.api_key
+            or (self.admin_password and self.session_secret)
+            or (self.guest_password and self.session_secret)
+        )
 
     @property
     def resolved_broker_url(self) -> str:
@@ -61,6 +67,8 @@ class Settings:
             api_key=os.environ.get("BB_API_KEY", ""),
             admin_username=os.environ.get("BB_ADMIN_USERNAME", "admin"),
             admin_password=os.environ.get("BB_ADMIN_PASSWORD", ""),
+            guest_username=os.environ.get("BB_GUEST_USERNAME", "guest"),
+            guest_password=os.environ.get("BB_GUEST_PASSWORD", ""),
             session_secret=os.environ.get("BB_SESSION_SECRET", ""),
             session_ttl_seconds=max(60, int(os.environ.get("BB_SESSION_TTL_SECONDS", "86400"))),
             cookie_name=os.environ.get("BB_COOKIE_NAME", "bb_session"),

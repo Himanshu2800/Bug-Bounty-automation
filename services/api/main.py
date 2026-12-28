@@ -12,7 +12,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, s
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 
-from .auth import Principal, create_session_token, require_auth, verify_password_login
+from .auth import Principal, create_session_token, password_login_role, require_admin, require_auth
 from .config import Settings
 from .observability import MetricsRegistry, SlidingWindowRateLimiter, configure_json_logger
 from .schemas import (
@@ -171,9 +171,10 @@ def create_app(settings: Settings | None = None, *, dispatcher: ScanDispatcher |
 
     @app.post("/api/v1/auth/login")
     def login(body: LoginRequest, response: Response) -> dict:
-        if not verify_password_login(cfg, body.username, body.password):
+        role = password_login_role(cfg, body.username, body.password)
+        if role is None:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="invalid credentials")
-        token, exp = create_session_token(cfg, body.username)
+        token, exp = create_session_token(cfg, body.username, role=role)
         response.set_cookie(
             key=cfg.cookie_name,
             value=token,
@@ -183,7 +184,7 @@ def create_app(settings: Settings | None = None, *, dispatcher: ScanDispatcher |
             samesite="lax",
             path="/",
         )
-        return {"user": body.username, "expires_at": exp}
+        return {"user": body.username, "role": role, "expires_at": exp}
 
     @app.post("/api/v1/auth/logout")
     def logout(response: Response) -> dict:
@@ -192,7 +193,7 @@ def create_app(settings: Settings | None = None, *, dispatcher: ScanDispatcher |
 
     @app.get("/api/v1/auth/me")
     def auth_me(principal: Principal = Depends(require_auth)) -> dict:
-        return {"user": principal.subject, "method": principal.method}
+        return {"user": principal.subject, "method": principal.method, "role": principal.role}
 
     # -- meta / dashboard ------------------------------------------------------------------
 
@@ -214,7 +215,7 @@ def create_app(settings: Settings | None = None, *, dispatcher: ScanDispatcher |
         return {"programs": service.list_programs()}
 
     @app.post("/api/v1/programs", status_code=status.HTTP_201_CREATED)
-    def create_program(body: ProgramCreateRequest, _principal: Principal = Depends(require_auth)) -> dict:
+    def create_program(body: ProgramCreateRequest, _principal: Principal = Depends(require_admin)) -> dict:
         return service.create_program(body.policy, slug=body.slug)
 
     @app.get("/api/v1/programs/{slug}")
@@ -222,11 +223,11 @@ def create_app(settings: Settings | None = None, *, dispatcher: ScanDispatcher |
         return service.get_program(slug)
 
     @app.put("/api/v1/programs/{slug}")
-    def update_program(slug: str, body: ProgramUpdateRequest, _principal: Principal = Depends(require_auth)) -> dict:
+    def update_program(slug: str, body: ProgramUpdateRequest, _principal: Principal = Depends(require_admin)) -> dict:
         return service.update_program(slug, body.policy)
 
     @app.delete("/api/v1/programs/{slug}", status_code=status.HTTP_204_NO_CONTENT)
-    def delete_program(slug: str, _principal: Principal = Depends(require_auth)) -> Response:
+    def delete_program(slug: str, _principal: Principal = Depends(require_admin)) -> Response:
         service.delete_program(slug)
         return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -246,7 +247,7 @@ def create_app(settings: Settings | None = None, *, dispatcher: ScanDispatcher |
         return {"scans": service.list_scans(program=program, status=scan_status, limit=limit)}
 
     @app.post("/api/v1/scans", status_code=status.HTTP_202_ACCEPTED)
-    def create_scan(body: ScanCreateRequest, principal: Principal = Depends(require_auth)) -> dict:
+    def create_scan(body: ScanCreateRequest, principal: Principal = Depends(require_admin)) -> dict:
         return service.create_scan(
             program=body.program,
             stages=body.stages,
@@ -262,7 +263,7 @@ def create_app(settings: Settings | None = None, *, dispatcher: ScanDispatcher |
         return service.get_scan(scan_id)
 
     @app.post("/api/v1/scans/{scan_id}/cancel")
-    def cancel_scan(scan_id: str, _principal: Principal = Depends(require_auth)) -> dict:
+    def cancel_scan(scan_id: str, _principal: Principal = Depends(require_admin)) -> dict:
         return service.cancel_scan(scan_id)
 
     # -- assets / findings / evidence / audit ----------------------------------------------
@@ -309,7 +310,7 @@ def create_app(settings: Settings | None = None, *, dispatcher: ScanDispatcher |
     def update_finding(
         finding_id: str,
         body: FindingUpdateRequest,
-        _principal: Principal = Depends(require_auth),
+        _principal: Principal = Depends(require_admin),
     ) -> dict:
         return service.update_finding_status(
             finding_id,
@@ -341,7 +342,7 @@ def create_app(settings: Settings | None = None, *, dispatcher: ScanDispatcher |
         return {"reports": service.list_reports(program=program, limit=limit)}
 
     @app.post("/api/v1/reports", status_code=status.HTTP_201_CREATED)
-    def create_report(body: ReportCreateRequest, principal: Principal = Depends(require_auth)) -> dict:
+    def create_report(body: ReportCreateRequest, principal: Principal = Depends(require_admin)) -> dict:
         return service.create_report(
             program=body.program,
             fmt=body.format,

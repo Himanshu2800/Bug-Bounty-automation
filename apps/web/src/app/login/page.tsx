@@ -40,6 +40,7 @@ export default function LoginPage() {
           <div>
             <h1 className="text-lg font-semibold text-white">Bug Bounty Platform</h1>
             <p className="text-xs text-slate-400">Authorized reconnaissance &amp; triage console</p>
+            <p className="mt-1 text-xs text-teal-300">Guest accounts can view data but cannot change it.</p>
           </div>
         </div>
 
